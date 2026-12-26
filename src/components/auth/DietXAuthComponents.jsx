@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
 import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/DietXAuthContext'
-import { Notice } from '../ui'
-import dal from '../../assets/photos/dal.webp'
+import { Logo, Notice } from '../ui'
+import { MacroRing } from '../Dial'
+import curry from '../../assets/bowls/curry.webp'
 
 function GoogleLogo() {
   return (
@@ -40,39 +41,37 @@ function AuthScreen({ title, intro, form, footer }) {
   const { email, setEmail, password, setPassword, error, info, pending, googlePending, onSubmit, onGoogle } = form
   return (
     <div className="auth">
-      <div className="auth-side">
-        <header className="site-header"><Link to="/" className="wordmark" aria-label="DietX home">DietX</Link></header>
-        <main className="auth-form">
-          <h1 className="title">{title}</h1>
-          <p className="lead">{intro}</p>
+      <header className="bar"><Logo to="/" /></header>
+      <div className="auth-art" aria-hidden="true"><MacroRing macros={{ protein: 22, carbs: 58, fat: 12 }} width={4}><img src={curry} alt="" /></MacroRing></div>
+      <main className="auth-form">
+        <h1>{title}</h1>
+        <p className="muted">{intro}</p>
 
-          <button type="button" className="btn-outline google-btn" disabled={googlePending || pending} onClick={onGoogle}>
-            <GoogleLogo />
-            {googlePending ? 'Redirecting to Google…' : 'Continue with Google'}
+        <button type="button" className="btn btn-quiet btn-lg" disabled={googlePending || pending} onClick={onGoogle}>
+          <GoogleLogo />
+          {googlePending ? 'Redirecting to Google…' : 'Continue with Google'}
+        </button>
+
+        <div className="divider">or with email</div>
+
+        <form onSubmit={onSubmit}>
+          <div>
+            <label className="label" htmlFor="email">Email</label>
+            <input id="email" className="field" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
+          </div>
+          <div>
+            <label className="label" htmlFor="password">Password</label>
+            <input id="password" className="field" type="password" autoComplete={form.passwordAutoComplete} minLength={form.passwordMinLength} value={password} onChange={e => setPassword(e.target.value)} required />
+          </div>
+          <Notice>{error}</Notice>
+          <Notice type="ok">{info}</Notice>
+          <button type="submit" className="btn btn-lg" disabled={pending}>
+            {pending ? form.pendingLabel : form.submitLabel}
           </button>
+        </form>
 
-          <div className="divider">or with email</div>
-
-          <form onSubmit={onSubmit}>
-            <div>
-              <label className="field-label" htmlFor="email">Email</label>
-              <input id="email" className="field" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
-            </div>
-            <div>
-              <label className="field-label" htmlFor="password">Password</label>
-              <input id="password" className="field" type="password" autoComplete={form.passwordAutoComplete} minLength={form.passwordMinLength} value={password} onChange={e => setPassword(e.target.value)} required />
-            </div>
-            <Notice>{error}</Notice>
-            <Notice type="ok">{info}</Notice>
-            <button type="submit" className="btn-primary" disabled={pending}>
-              {pending ? form.pendingLabel : form.submitLabel}
-            </button>
-          </form>
-
-          <p className="auth-foot">{footer}</p>
-        </main>
-      </div>
-      <div className="auth-photo"><img src={dal} alt="" /></div>
+        <p className="muted auth-foot">{footer}</p>
+      </main>
     </div>
   )
 }
@@ -136,7 +135,7 @@ export function Login() {
   return (
     <AuthScreen
       title="Welcome back"
-      intro="Sign in to save plans and pick up where you left off."
+      intro="Your week is waiting."
       form={{
         email, setEmail, password, setPassword, error, pending, googlePending,
         onSubmit: handleSubmit, onGoogle: handleGoogle,
@@ -197,7 +196,7 @@ export function SignUp() {
   return (
     <AuthScreen
       title="Create your account"
-      intro="Save your meal plans and preferences in one place."
+      intro="Then a few quick questions, and your week is ready."
       form={{
         email, setEmail, password, setPassword, error, info, pending, googlePending,
         onSubmit: handleSubmit, onGoogle: handleGoogle,

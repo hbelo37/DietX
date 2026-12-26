@@ -15,10 +15,10 @@ export default class ErrorBoundary extends Component {
   render() {
     if (!this.state.failed) return this.props.children
     return (
-      <main className="message">
-        <h1 className="title">Something went wrong</h1>
-        <p className="lead">This screen could not be shown. Your saved plans are safe.</p>
-        <a href="/dashboard" className="btn-primary">Go to Home</a>
+      <main className="empty">
+        <h1>Something went wrong</h1>
+        <p className="muted">This screen could not be shown. Your saved plans are safe.</p>
+        <a href="/dashboard" className="btn">Go to Today</a>
       </main>
     )
   }

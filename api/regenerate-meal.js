@@ -1,4 +1,4 @@
-import { HttpError, callGroq, handlePost, parseJsonObject } from './_lib/ai.js'
+import { HttpError, callGroq, handlePost, parseJsonObject, withRetry } from './_lib/ai.js'
 import { findAllergens } from './_lib/allergens.js'
 
 export const config = { maxDuration: 60 }
@@ -41,10 +41,10 @@ Return ONLY a valid JSON object with exactly these fields:
 
 Do not include any explanation, markdown, or extra text. Only return the JSON object.`
 
+  const startedAt = Date.now()
   let warning = ''
   for (let attempt = 0; attempt < 2; attempt++) {
-    const content = await callGroq({ messages: [{ role: 'user', content: prompt + warning }], temperature: 0.7 })
-    const newMeal = parseJsonObject(content)
+    const newMeal = await withRetry(async () => parseJsonObject(await callGroq({ messages: [{ role: 'user', content: prompt + warning }], temperature: 0.7 })), startedAt)
     if (!newMeal.name) throw new HttpError(502, 'The AI returned an incomplete meal. Please try again.')
 
     const found = findAllergens(newMeal, allergies)

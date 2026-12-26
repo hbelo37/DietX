@@ -1,4 +1,4 @@
-import { HttpError, callGroq, handlePost, parseJsonObject } from './_lib/ai.js'
+import { BadAnswerError, HttpError, callGroq, handlePost, parseJsonObject, withRetry } from './_lib/ai.js'
 
 export const config = { maxDuration: 60 }
 
@@ -52,10 +52,6 @@ Return ONLY valid JSON in this exact format:
   "days": [
     {
       "day": "Monday",
-      "totalCalories": 1800,
-      "protein": 120,
-      "carbs": 180,
-      "fat": 60,
       "meals": [
         {
           "type": "BREAKFAST",
@@ -91,11 +87,19 @@ Health conditions: ${list(p.conditions) || 'none'}, Budget: ${text(p.budget)}
 Additional notes: ${text(p.notes, 500) || 'none'}`
 }
 
+// A repaired answer can be missing its end, so make sure the whole week is there.
+export function checkPlan(plan) {
+  const complete = Array.isArray(plan.days) && plan.days.length >= 7
+    && plan.days.every((day) => day?.day && Array.isArray(day.meals) && day.meals.length > 0 && day.meals.every((meal) => meal?.name))
+  if (!complete) throw new BadAnswerError('The AI returned an incomplete plan. Please try again.')
+  return plan
+}
+
 export default handlePost(async (body) => {
   const { profile } = body
   if (!profile || typeof profile !== 'object' || !profile.budget) throw new HttpError(400, 'Missing profile details')
 
-  const content = await callGroq({
+  return withRetry(async () => checkPlan(parseJsonObject(await callGroq({
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },
       { role: 'user', content: `Generate a 7-day meal plan for: ${describeProfile(profile)}` },
@@ -103,9 +107,5 @@ export default handlePost(async (body) => {
     temperature: 0.8,
     // Prompt + this must stay under 8,000: Groq's free-tier tokens-per-minute limit for this model
     max_completion_tokens: 6500,
-  }, 'The meal plan was too long and got cut off. Please try again, or choose fewer meals per day.')
-
-  const plan = parseJsonObject(content)
-  if (!Array.isArray(plan.days) || plan.days.length === 0) throw new HttpError(502, 'The AI returned an incomplete plan. Please try again.')
-  return plan
+  }, 'The meal plan was too long and got cut off. Please try again, or choose fewer meals per day.'))))
 })
