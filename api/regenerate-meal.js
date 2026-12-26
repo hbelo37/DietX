@@ -1,20 +1,30 @@
 import { HttpError, callGroq, handlePost, parseJsonObject } from './_lib/ai.js'
+import { findAllergens } from './_lib/allergens.js'
 
 export const config = { maxDuration: 60 }
 
 const text = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
 
-export default handlePost(async ({ meal, reason }) => {
+const list = (value) => (Array.isArray(value) ? value : []).slice(0, 20).map((v) => text(v, 60)).filter(Boolean)
+
+export default handlePost(async ({ meal, reason, dietary }) => {
   if (!meal?.name || !meal?.type || !reason) throw new HttpError(400, 'Missing meal or reason')
+  // Never guess: a swap without this could suggest something the user is allergic to.
+  if (!Array.isArray(dietary?.allergies)) throw new HttpError(400, 'Missing allergy details. Please reload the page and try again.')
+
+  const allergies = list(dietary.allergies)
 
   const name = text(meal.name, 150)
   const type = text(meal.type, 40)
-  const content = await callGroq({
-    messages: [{
-      role: 'user',
-      content: `You are a diet planner. Replace this meal with a different one.
+  const prompt = `You are a diet planner. Replace this meal with a different one.
 Meal to replace: "${name}" (type: ${type})
 Reason for replacement: "${text(reason, 500)}"
+
+Dietary needs - these override the reason above:
+- Allergies: ${allergies.join(', ') || 'none'}. NEVER include these or anything made from them, including sauces and garnishes.
+- Diet type: ${text(dietary.dietType, 60) || 'none'}
+- Health conditions: ${list(dietary.conditions).join(', ') || 'none'}
+- Foods they dislike: ${list(dietary.dislikedFoods).join(', ') || 'none'}
 
 Return ONLY a valid JSON object with exactly these fields:
 {
@@ -29,12 +39,18 @@ Return ONLY a valid JSON object with exactly these fields:
   "ingredients": [{"name": "ingredient", "amount": "quantity"}]
 }
 
-Do not include any explanation, markdown, or extra text. Only return the JSON object.`,
-    }],
-    temperature: 0.7,
-  })
+Do not include any explanation, markdown, or extra text. Only return the JSON object.`
 
-  const newMeal = parseJsonObject(content)
-  if (!newMeal.name) throw new HttpError(502, 'The AI returned an incomplete meal. Please try again.')
-  return newMeal
+  let warning = ''
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const content = await callGroq({ messages: [{ role: 'user', content: prompt + warning }], temperature: 0.7 })
+    const newMeal = parseJsonObject(content)
+    if (!newMeal.name) throw new HttpError(502, 'The AI returned an incomplete meal. Please try again.')
+
+    const found = findAllergens(newMeal, allergies)
+    if (found.length === 0) return newMeal
+    console.warn('Rejected a swap containing an allergen')
+    warning = `\n\nYour last suggestion, "${text(newMeal.name, 150)}", was rejected because it may contain: ${found.join(', ')}. Suggest something completely different.`
+  }
+  throw new HttpError(502, 'Could not find a replacement that is safe for your allergies. Please try again.')
 })

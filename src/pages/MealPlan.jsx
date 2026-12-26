@@ -272,12 +272,29 @@ export default function MealPlan({ plan: initialPlan, onBack, onSave }) {
     setTimeout(() => setToast(null), 3000)
   }
 
+  // Plans saved before dietary details were stored have none, so ask once instead of guessing.
+  const getDietary = () => {
+    if (plan.dietary) return plan.dietary
+    const answer = window.prompt('This plan was saved without your allergies. List any allergies, separated by commas, or type "none".')?.trim()
+    if (!answer) return null
+    const allergies = /^(none|no|nil|n\/a)$/i.test(answer) ? [] : answer.split(/,|&|\band\b/i).map(a => a.trim()).filter(Boolean)
+    const dietary = { allergies }
+    setPlan(prev => ({ ...prev, dietary }))
+    return dietary
+  }
+
   const handleRegenerate = async (dayName, meal, reason) => {
+    const dietary = getDietary()
+    if (!dietary) {
+      showToast('Meal not swapped: we need to know about any allergies first.', 'error')
+      return
+    }
+
     const key = `${dayName}-${meal.name}`
     setRegeneratingMeal(key)
 
     try {
-      const newMeal = await regenerateMeal(meal, reason)
+      const newMeal = await regenerateMeal(meal, reason, dietary)
 
       setPlan(prev => ({
         ...prev,
