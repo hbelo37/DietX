@@ -19,6 +19,11 @@ export default function LifestyleStep({ data, onUpdate, onNext, onBack }) {
   const [cookingTime, setCookingTime] = useState(data.cookingTime || '')
   const [mealsPerDay, setMealsPerDay] = useState(data.mealsPerDay || '3')
 
+  const handleBack = () => {
+    onUpdate({ activity, cookingTime, mealsPerDay })
+    onBack()
+  }
+
   const handleNext = () => {
     if (!activity || !cookingTime) {
       alert('Please fill in all fields')
@@ -118,7 +123,7 @@ export default function LifestyleStep({ data, onUpdate, onNext, onBack }) {
 
       {/* Navigation */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <button className="btn-ghost" onClick={onBack}>← Back</button>
+        <button className="btn-ghost" onClick={handleBack}>← Back</button>
         <button className="btn-primary" onClick={handleNext}>Continue →</button>
       </div>
     </div>

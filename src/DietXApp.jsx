@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from './context/DietXAuthContext'
+import { postJson } from './lib/api.js'
 import { Login, SignUp } from './components/auth/DietXAuthComponents'
 import StatsStep from './components/StatsStep'
 import LifestyleStep from './components/LifestyleStep'
@@ -21,35 +22,37 @@ function OnboardingWizard() {
   const { savePreferences, saveMealPlan } = useAuth()
 
   const updateFormData = (data) => setFormData(prev => ({ ...prev, ...data }))
-  const next = async () => {
-    // Save preferences when completing the wizard
-    if (currentStep === steps.length - 1) {
-      try {
-        await savePreferences(formData)
-      } catch (err) {
-        console.error('Failed to save preferences:', err)
-      }
-    }
-    setCurrentStep(prev => prev + 1)
-  }
+  const next = () => setCurrentStep(prev => prev + 1)
   const back = () => setCurrentStep(prev => Math.max(prev - 1, 0))
+
+  const generatePlan = async (profile) => {
+    // A failed save must not stop the user from getting their plan.
+    savePreferences(profile).catch(err => console.error('Failed to save preferences:', err))
+
+    const plan = await postJson('/api/generate-plan', { profile })
+    // Kept with the plan, including when it is saved, so that meal swaps respect it.
+    const dietary = {
+      allergies: profile.allergies ?? [],
+      dietType: profile.dietType ?? '',
+      dislikedFoods: profile.dislikedFoods ?? [],
+      conditions: profile.conditions ?? [],
+    }
+    const fullPlan = { ...plan, dietary }
+    setMealPlan(fullPlan)
+    return fullPlan
+  }
 
   if (mealPlan) {
     return (
       <MealPlan
         plan={mealPlan}
-        onBack={() => {
-          setMealPlan(null)
-          // Reset wizard to start
-          setCurrentStep(0)
-          setFormData({})
-        }}
+        onBack={() => setMealPlan(null)}
+        onRegeneratePlan={() => generatePlan(formData)}
         onSave={async (currentPlan) => {
           const planName = `Meal Plan - ${new Date().toLocaleDateString()}`
           await saveMealPlan(planName, currentPlan)
           navigate('/dashboard', { replace: true })
         }}
-        formData={formData}
       />
     )
   }
@@ -156,7 +159,7 @@ function OnboardingWizard() {
           {currentStep === 1 && <LifestyleStep data={formData} onUpdate={updateFormData} onNext={next} onBack={back} />}
           {currentStep === 2 && <FoodsStep data={formData} onUpdate={updateFormData} onNext={next} onBack={back} />}
           {currentStep === 3 && <DietStep data={formData} onUpdate={updateFormData} onNext={next} onBack={back} />}
-          {currentStep === 4 && <HealthStep data={formData} onUpdate={updateFormData} onBack={back} setMealPlan={setMealPlan} />}
+          {currentStep === 4 && <HealthStep data={formData} onUpdate={updateFormData} onBack={back} onGenerate={generatePlan} />}
         </div>
       </div>
     </div>

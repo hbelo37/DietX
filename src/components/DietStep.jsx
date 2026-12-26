@@ -32,6 +32,11 @@ export default function DietStep({ data, onUpdate, onNext, onBack }) {
     )
   }
 
+  const handleBack = () => {
+    onUpdate({ dietType, allergies: selectedAllergies })
+    onBack()
+  }
+
   const handleNext = () => {
     if (!dietType) { alert('Please select a diet type'); return }
     onUpdate({ dietType, allergies: selectedAllergies })
@@ -115,7 +120,7 @@ export default function DietStep({ data, onUpdate, onNext, onBack }) {
 
       {/* Navigation */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <button className="btn-ghost" onClick={onBack}>← Back</button>
+        <button className="btn-ghost" onClick={handleBack}>← Back</button>
         <button className="btn-primary" onClick={handleNext}>Continue →</button>
       </div>
     </div>

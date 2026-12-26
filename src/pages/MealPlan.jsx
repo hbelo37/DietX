@@ -260,11 +260,12 @@ function DayCard({ dayData, index, onRegenerate, regeneratingMeal }) {
   )
 }
 
-export default function MealPlan({ plan: initialPlan, onBack, onSave }) {
+export default function MealPlan({ plan: initialPlan, onBack, onSave, onRegeneratePlan }) {
   const [plan, setPlan] = useState(initialPlan)
   const [groceryOpen, setGroceryOpen] = useState(false)
   const [regeneratingMeal, setRegeneratingMeal] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [regeneratingPlan, setRegeneratingPlan] = useState(false)
   const [toast, setToast] = useState(null)
 
   const showToast = (msg, type = 'success') => {
@@ -311,6 +312,21 @@ export default function MealPlan({ plan: initialPlan, onBack, onSave }) {
       showToast(err.message || '❌ Failed to regenerate meal. Try again.', 'error')
     } finally {
       setRegeneratingMeal(null)
+    }
+  }
+
+  const handleRegeneratePlan = async () => {
+    // Saved plans don't store the full answers, so there the button goes back to the list.
+    if (!onRegeneratePlan) { onBack(); return }
+    setRegeneratingPlan(true)
+    try {
+      setPlan(await onRegeneratePlan())
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch (err) {
+      console.error('Plan regeneration error:', err)
+      showToast(err.message || '❌ Failed to regenerate plan. Try again.', 'error')
+    } finally {
+      setRegeneratingPlan(false)
     }
   }
 
@@ -539,20 +555,22 @@ export default function MealPlan({ plan: initialPlan, onBack, onSave }) {
         {/* Buttons */}
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '12px', marginTop: '24px' }}>
           <button
-            onClick={onBack}
+            onClick={handleRegeneratePlan}
+            disabled={regeneratingPlan || saving || regeneratingMeal !== null}
             style={{
               padding: '12px 32px', borderRadius: '12px', border: 'none',
               backgroundColor: '#2d7d46', color: 'white', fontWeight: '600',
-              fontSize: '15px', cursor: 'pointer'
+              fontSize: '15px', cursor: regeneratingPlan ? 'not-allowed' : 'pointer',
+              opacity: regeneratingPlan ? 0.6 : 1
             }}
           >
-            ✨ Regenerate Plan
+            {regeneratingPlan ? '⏳ Regenerating...' : '✨ Regenerate Plan'}
           </button>
           {typeof onSave === 'function' && (
             <button
               type="button"
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving || regeneratingPlan}
               style={{
                 padding: '12px 32px', borderRadius: '12px', border: '2px solid #2d7d46',
                 backgroundColor: '#ffffff', color: saving ? '#9ca3af' : '#2d7d46', fontWeight: '600',

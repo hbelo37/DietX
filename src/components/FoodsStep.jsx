@@ -122,6 +122,11 @@ export default function FoodsStep({ data, onUpdate, onNext, onBack }) {
     if (!list.includes(food)) setList([...list, food])
   }
 
+  const handleBack = () => {
+    onUpdate({ lovedFoods, dislikedFoods })
+    onBack()
+  }
+
   const handleNext = () => {
     onUpdate({ lovedFoods, dislikedFoods })
     onNext()
@@ -222,7 +227,7 @@ export default function FoodsStep({ data, onUpdate, onNext, onBack }) {
 
       {/* Navigation */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <button className="btn-ghost" onClick={onBack}>← Back</button>
+        <button className="btn-ghost" onClick={handleBack}>← Back</button>
         <button className="btn-primary" onClick={handleNext}>Continue →</button>
       </div>
     </div>

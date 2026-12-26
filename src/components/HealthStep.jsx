@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { postJson } from '../lib/api.js'
 
 const healthConditions = [
   { id: 'Diabetes', emoji: '🩸' },
@@ -18,7 +17,7 @@ const budgets = [
   { id: 'nolimit', label: 'No limit', desc: 'Best ingredients, no restrictions', emoji: '✨' },
 ]
 
-export default function HealthStep({ data, onUpdate, onBack, setMealPlan }) {
+export default function HealthStep({ data, onUpdate, onBack, onGenerate }) {
   const [conditions, setConditions] = useState(data.conditions || [])
   const [budget, setBudget] = useState(data.budget || '')
   const [notes, setNotes] = useState(data.notes || '')
@@ -31,21 +30,18 @@ export default function HealthStep({ data, onUpdate, onBack, setMealPlan }) {
     )
   }
 
-  const generatePlan = async () => {
+  const handleBack = () => {
+    onUpdate({ conditions, budget, notes })
+    onBack()
+  }
+
+  const handleGenerate = async () => {
     if (!budget) { alert('Please select a budget'); return }
     setLoading(true)
     onUpdate({ conditions, budget, notes })
 
     try {
-      const plan = await postJson('/api/generate-plan', { profile: { ...data, conditions, budget, notes } })
-      // Kept with the plan, including when it is saved, so that meal swaps respect it.
-      const dietary = {
-        allergies: data.allergies ?? [],
-        dietType: data.dietType ?? '',
-        dislikedFoods: data.dislikedFoods ?? [],
-        conditions,
-      }
-      setMealPlan({ ...plan, dietary })
+      await onGenerate({ ...data, conditions, budget, notes })
     } catch (err) {
       console.error('Error generating plan:', err)
       alert(`Error generating plan: ${err.message}`)
@@ -164,8 +160,8 @@ export default function HealthStep({ data, onUpdate, onBack, setMealPlan }) {
 
       {/* Navigation */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <button className="btn-ghost" onClick={onBack} disabled={loading}>← Back</button>
-        <button className="btn-primary" onClick={generatePlan} disabled={loading}>
+        <button className="btn-ghost" onClick={handleBack} disabled={loading}>← Back</button>
+        <button className="btn-primary" onClick={handleGenerate} disabled={loading}>
           {loading ? (
             <><div className="spinner" /> Generating...</>
           ) : (
