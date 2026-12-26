@@ -1,45 +1,25 @@
-import { GROQ_MODEL } from '../src/lib/groqModel.js'
+import { HttpError, callGroq, handlePost, parseJsonObject } from './_lib/ai.js'
 
-function parseMealJson(content) {
-  const clean = content.replace(/```json|```/g, '').trim()
-  const jsonMatch = clean.match(/\{[\s\S]*\}/)
-  if (!jsonMatch) throw new Error('No meal JSON in response')
-  return JSON.parse(jsonMatch[0])
-}
+export const config = { maxDuration: 60 }
 
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
+const text = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
 
-  const apiKey = process.env.GROQ_API_KEY || process.env.VITE_GROQ_API_KEY
-  if (!apiKey) {
-    return res.status(500).json({ error: 'Missing GROQ_API_KEY on server' })
-  }
+export default handlePost(async ({ meal, reason }) => {
+  if (!meal?.name || !meal?.type || !reason) throw new HttpError(400, 'Missing meal or reason')
 
-  const { meal, reason } = req.body ?? {}
-  if (!meal?.name || !meal?.type || !reason) {
-    return res.status(400).json({ error: 'Missing meal or reason' })
-  }
-
-  try {
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: GROQ_MODEL,
-        reasoning_effort: 'low',
-        messages: [{
-          role: 'user',
-          content: `You are a diet planner. Replace this meal with a different one.
-Meal to replace: "${meal.name}" (type: ${meal.type})
-Reason for replacement: "${reason}"
+  const name = text(meal.name, 150)
+  const type = text(meal.type, 40)
+  const content = await callGroq({
+    messages: [{
+      role: 'user',
+      content: `You are a diet planner. Replace this meal with a different one.
+Meal to replace: "${name}" (type: ${type})
+Reason for replacement: "${text(reason, 500)}"
 
 Return ONLY a valid JSON object with exactly these fields:
 {
   "name": "meal name",
-  "type": "${meal.type}",
+  "type": "${type}",
   "description": "short description",
   "calories": number,
   "protein": number,
@@ -50,25 +30,11 @@ Return ONLY a valid JSON object with exactly these fields:
 }
 
 Do not include any explanation, markdown, or extra text. Only return the JSON object.`,
-        }],
-        temperature: 0.7,
-      }),
-    })
+    }],
+    temperature: 0.7,
+  })
 
-    const data = await response.json()
-    if (!response.ok) {
-      return res.status(response.status).json({
-        error: data?.error?.message || 'Groq API request failed',
-      })
-    }
-
-    const text = data.choices?.[0]?.message?.content
-    if (!text) return res.status(502).json({ error: 'Empty response from AI' })
-
-    const newMeal = parseMealJson(text)
-    return res.status(200).json(newMeal)
-  } catch (err) {
-    console.error('regenerate-meal error:', err)
-    return res.status(500).json({ error: err.message || 'Failed to regenerate meal' })
-  }
-}
+  const newMeal = parseJsonObject(content)
+  if (!newMeal.name) throw new HttpError(502, 'The AI returned an incomplete meal. Please try again.')
+  return newMeal
+})
