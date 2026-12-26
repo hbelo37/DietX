@@ -1,4 +1,5 @@
 import Groq from 'groq-sdk'
+import { GROQ_MODEL } from './groqModel.js'
 
 function parseMealJson(content) {
   const clean = content.replace(/```json|```/g, '').trim()
@@ -14,7 +15,8 @@ export async function regenerateMeal(meal, reason) {
   const client = new Groq({ apiKey, dangerouslyAllowBrowser: true })
 
   const response = await client.chat.completions.create({
-    model: 'llama-3.3-70b-versatile',
+    model: GROQ_MODEL,
+    reasoning_effort: 'low',
     messages: [{
       role: 'user',
       content: `You are a diet planner. Replace this meal with a different one.

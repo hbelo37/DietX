@@ -1,3 +1,5 @@
+import { GROQ_MODEL } from '../src/lib/groqModel.js'
+
 function parseMealJson(content) {
   const clean = content.replace(/```json|```/g, '').trim()
   const jsonMatch = clean.match(/\{[\s\S]*\}/)
@@ -26,7 +28,8 @@ export default async function handler(req, res) {
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
+        model: GROQ_MODEL,
+        reasoning_effort: 'low',
         messages: [{
           role: 'user',
           content: `You are a diet planner. Replace this meal with a different one.
