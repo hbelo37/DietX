@@ -22,8 +22,8 @@ const questions = [
   { key: 'lovedFoods', type: 'loved', short: 'Foods you love', title: 'What do you love eating?', hint: 'We build your week around these.', optional: true },
   { key: 'dislikedFoods', type: 'disliked', short: 'Leave out', title: 'Anything you never want to see?', hint: 'We keep these out of your plan.', optional: true },
   { key: 'dietType', type: 'one', short: 'Diet', title: 'Do you follow a diet?', options: [['none', 'No restrictions', 'I eat everything'], ['vegetarian', 'Vegetarian', 'No meat or fish'], ['vegan', 'Vegan', 'No animal products'], ['keto', 'Keto', 'Low carb, high fat'], ['paleo', 'Paleo', 'Whole foods only'], ['mediterranean', 'Mediterranean', 'Vegetables, grains, olive oil']] },
-  { key: 'allergies', type: 'many', short: 'Allergies', title: 'Any allergies?', hint: 'Choose everything you must avoid.', optional: true, options: same(['Gluten', 'Dairy', 'Nuts', 'Soy', 'Eggs', 'Shellfish', 'Fish', 'Sesame', 'Corn', 'Wheat']) },
-  { key: 'conditions', type: 'many', short: 'Health', title: 'Any health conditions?', hint: 'We take these into account.', optional: true, options: same(['Diabetes', 'High blood pressure', 'High cholesterol', 'PCOS', 'IBS', 'Thyroid issues', 'Heart disease', 'None']) },
+  { key: 'allergies', type: 'many', short: 'Allergies', other: 'Another allergy', title: 'Any allergies?', hint: 'Choose everything you must avoid.', optional: true, options: same(['Gluten', 'Dairy', 'Nuts', 'Soy', 'Eggs', 'Shellfish', 'Fish', 'Sesame', 'Corn', 'Wheat']) },
+  { key: 'conditions', type: 'many', short: 'Health', other: 'Another condition', title: 'Any health conditions?', hint: 'We take these into account.', optional: true, options: same(['Diabetes', 'High blood pressure', 'High cholesterol', 'PCOS', 'IBS', 'Thyroid issues', 'Heart disease', 'None']) },
   { key: 'budget', type: 'one', short: 'Budget', title: 'What is your weekly grocery budget?', options: [['budget', 'Budget-friendly', 'Keep it affordable'], ['moderate', 'Moderate', 'Balance quality and cost'], ['nolimit', 'No limit', 'Best ingredients']] },
   { key: 'review', type: 'review', title: 'Ready when you are', hint: 'Tap anything you want to change.' },
 ]
@@ -51,16 +51,14 @@ function describe(question, answers) {
   return answer ? label(answer) : 'None'
 }
 
-function Body({ answers, update }) {
+function Body({ answers, update, onEnter }) {
   return (
     <div className="body-fields">
       <div className="tabs" role="group" aria-label="Gender">{['Male', 'Female', 'Other'].map(g => <button type="button" key={g} aria-pressed={answers.gender === g} onClick={() => update({ gender: g })}>{g}</button>)}</div>
       {bodyFields.map(([key, label, unit, min, max]) => (
-        <div className="measure" key={key}>
-          <label htmlFor={key}>{label}</label>
-          <input id={key} type="number" inputMode="decimal" min={min} max={max} placeholder="–" value={answers[key] ?? ''} onChange={e => update({ [key]: e.target.value })} />
-          <span>{unit}</span>
-          <input type="range" className={answers[key] ? '' : 'is-unset'} aria-label={`${label} slider`} min={min} max={max} value={answers[key] || Math.round((min + max) / 2.4)} onChange={e => update({ [key]: e.target.value })} />
+        <div key={key}>
+          <label className="label" htmlFor={key}>{label} ({unit})</label>
+          <input id={key} className="field" type="number" inputMode="decimal" min={min} max={max} value={answers[key] ?? ''} onChange={e => update({ [key]: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') onEnter() }} />
         </div>
       ))}
     </div>
@@ -216,7 +214,14 @@ export default function Onboarding() {
           </div>
         )}
         {question.type === 'many' && <div className="pills">{question.options.map(([id, label]) => <Pill key={id} selected={(answers[question.key] ?? []).includes(id)} onClick={() => toggle(id)}>{label}</Pill>)}</div>}
-        {question.type === 'body' && <Body answers={answers} update={update} />}
+        {question.other && (
+          <FoodInput
+            key={question.key} id="other" label={question.other} placeholder="Type it, press Enter" suggest={question.key === 'allergies'}
+            tags={(answers[question.key] ?? []).filter(x => !question.options.some(([id]) => id === x))}
+            setTags={(typed) => update({ [question.key]: [...(answers[question.key] ?? []).filter(x => x !== 'None' && question.options.some(([id]) => id === x)), ...typed] })}
+          />
+        )}
+        {question.type === 'body' && <Body answers={answers} update={update} onEnter={next} />}
         {question.type === 'loved' && <LovedFoods answers={answers} update={update} />}
         {question.type === 'disliked' && <FoodInput id="disliked" label="Foods you dislike" tags={answers.dislikedFoods ?? []} setTags={(dislikedFoods) => update({ dislikedFoods })} />}
         {question.type === 'review' && (

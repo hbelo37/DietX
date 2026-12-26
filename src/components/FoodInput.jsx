@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-export default function FoodInput({ id, label, tags, setTags }) {
+export default function FoodInput({ id, label, tags, setTags, placeholder = 'Type a food, press Enter', suggest = true }) {
   const [input, setInput] = useState('')
   const [results, setResults] = useState([])
   const latest = useRef('')
@@ -26,10 +26,11 @@ export default function FoodInput({ id, label, tags, setTags }) {
     const query = value.trim()
     latest.current = query
     clearTimeout(timer.current)
-    if (query.length < 2) setResults([])
+    if (!suggest || query.length < 2) setResults([])
     else timer.current = setTimeout(() => search(query), 250)
   }
 
+  // Also runs on leaving the box, so a food typed without pressing Enter is never lost.
   const add = (food) => {
     const name = food.trim()
     if (name && !tags.includes(name)) setTags([...tags, name])
@@ -39,8 +40,8 @@ export default function FoodInput({ id, label, tags, setTags }) {
   return (
     <div className="search">
       <label className="label" htmlFor={id}>{label}</label>
-      <input id={id} className="field" placeholder="Type a food, press Enter" value={input} autoComplete="off" onChange={e => change(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(input) } }} />
-      {results.length > 0 && <div className="results">{results.map(food => <button type="button" key={food} onClick={() => add(food)}>{food}</button>)}</div>}
+      <input id={id} className="field" placeholder={placeholder} value={input} autoComplete="off" onChange={e => change(e.target.value)} onBlur={() => add(input)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(input) } }} />
+      {results.length > 0 && <div className="results">{results.map(food => <button type="button" key={food} onMouseDown={e => e.preventDefault()} onClick={() => add(food)}>{food}</button>)}</div>}
       {tags.length > 0 && <div className="tags">{tags.map(tag => <button type="button" key={tag} aria-label={`Remove ${tag}`} onClick={() => setTags(tags.filter(t => t !== tag))}>{tag}<span aria-hidden="true">×</span></button>)}</div>}
     </div>
   )
