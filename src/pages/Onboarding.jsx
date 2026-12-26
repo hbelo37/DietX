@@ -3,16 +3,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/DietXAuthContext'
 import { postJson } from '../lib/api.js'
 import { readDraft, writeDraft } from '../lib/draft.js'
+import { TickDial } from '../components/Dial'
 import FoodInput from '../components/FoodInput'
 import { Icon, Notice, Pill } from '../components/ui'
 import MealPlan from './MealPlan'
-import dal from '../assets/bowls/dal.webp'
-import greens from '../assets/bowls/greens.webp'
-import grain from '../assets/bowls/grain.webp'
-import beet from '../assets/bowls/beet.webp'
-import yoghurt from '../assets/bowls/yoghurt.webp'
-import curry from '../assets/bowls/curry.webp'
-import hummus from '../assets/bowls/hummus.webp'
 
 const indianFoods = ['Paneer', 'Dal', 'Roti', 'Biryani', 'Rajma', 'Chole', 'Idli', 'Dosa', 'Sambar', 'Poha', 'Upma', 'Khichdi', 'Palak Paneer', 'Butter Chicken', 'Tandoori Chicken', 'Methi', 'Bhindi', 'Moong Dal', 'Chana', 'Paratha']
 const westernFoods = ['Chicken', 'Salmon', 'Eggs', 'Oats', 'Broccoli', 'Avocado', 'Rice', 'Pasta', 'Greek Yogurt', 'Quinoa']
@@ -20,18 +14,18 @@ const same = (names) => names.map(name => [name, name])
 
 // `one` moves on as soon as you choose; `many` waits for Continue. `short` is its name on the review.
 const questions = [
-  { key: 'goals', type: 'many', short: 'Goals', title: 'What do you want from your food?', hint: 'Choose as many as you like.', bowl: dal, need: 'Choose at least one goal', options: [['lose', 'Lose weight'], ['muscle', 'Gain muscle'], ['maintain', 'Maintain weight'], ['healthy', 'Eat healthier'], ['energy', 'More energy']] },
-  { key: 'body', type: 'body', short: 'You', title: 'A little about you', hint: 'This sets how much food is in your week.', bowl: greens },
-  { key: 'activity', type: 'one', short: 'Activity', title: 'How active are you?', bowl: grain, options: [['sedentary', 'Sedentary', 'Desk job, little exercise'], ['lightly', 'Lightly active', 'Light walks, 1-2 times a week'], ['moderately', 'Moderately active', 'Exercise 3-4 times a week'], ['very', 'Very active', 'Intense exercise 5-6 times a week']] },
-  { key: 'cookingTime', type: 'one', short: 'Cooking time', title: 'How long can you spend cooking a meal?', bowl: beet, options: [['15', 'Under 15 min'], ['30', '15 to 30 min'], ['60', '30 to 60 min'], ['60+', 'Over an hour']] },
-  { key: 'mealsPerDay', type: 'one', short: 'Meals a day', title: 'How many meals a day?', bowl: yoghurt, options: [['2', '2 meals'], ['3', '3 meals'], ['4', '4 meals'], ['5', '5 meals']] },
-  { key: 'lovedFoods', type: 'loved', short: 'Foods you love', title: 'What do you love eating?', hint: 'We build your week around these.', bowl: curry, optional: true },
-  { key: 'dislikedFoods', type: 'disliked', short: 'Leave out', title: 'Anything you never want to see?', hint: 'We keep these out of your plan.', bowl: hummus, optional: true },
-  { key: 'dietType', type: 'one', short: 'Diet', title: 'Do you follow a diet?', bowl: greens, options: [['none', 'No restrictions', 'I eat everything'], ['vegetarian', 'Vegetarian', 'No meat or fish'], ['vegan', 'Vegan', 'No animal products'], ['keto', 'Keto', 'Low carb, high fat'], ['paleo', 'Paleo', 'Whole foods only'], ['mediterranean', 'Mediterranean', 'Vegetables, grains, olive oil']] },
-  { key: 'allergies', type: 'many', short: 'Allergies', title: 'Any allergies?', hint: 'Choose everything you must avoid.', bowl: beet, optional: true, options: same(['Gluten', 'Dairy', 'Nuts', 'Soy', 'Eggs', 'Shellfish', 'Fish', 'Sesame', 'Corn', 'Wheat']) },
-  { key: 'conditions', type: 'many', short: 'Health', title: 'Any health conditions?', hint: 'We take these into account.', bowl: grain, optional: true, options: same(['Diabetes', 'High blood pressure', 'High cholesterol', 'PCOS', 'IBS', 'Thyroid issues', 'Heart disease', 'None']) },
-  { key: 'budget', type: 'one', short: 'Budget', title: 'What is your weekly grocery budget?', bowl: yoghurt, options: [['budget', 'Budget-friendly', 'Keep it affordable'], ['moderate', 'Moderate', 'Balance quality and cost'], ['nolimit', 'No limit', 'Best ingredients']] },
-  { key: 'review', type: 'review', title: 'Ready when you are', hint: 'Tap anything you want to change.', bowl: dal },
+  { key: 'goals', type: 'many', short: 'Goals', title: 'What do you want from your food?', hint: 'Choose as many as you like.', need: 'Choose at least one goal', options: [['lose', 'Lose weight'], ['muscle', 'Gain muscle'], ['maintain', 'Maintain weight'], ['healthy', 'Eat healthier'], ['energy', 'More energy']] },
+  { key: 'body', type: 'body', short: 'You', title: 'A little about you', hint: 'This sets how much food is in your week.' },
+  { key: 'activity', type: 'one', short: 'Activity', title: 'How active are you?', options: [['sedentary', 'Sedentary', 'Desk job, little exercise'], ['lightly', 'Lightly active', 'Light walks, 1-2 times a week'], ['moderately', 'Moderately active', 'Exercise 3-4 times a week'], ['very', 'Very active', 'Intense exercise 5-6 times a week']] },
+  { key: 'cookingTime', type: 'one', short: 'Cooking time', title: 'How long can you spend cooking a meal?', options: [['15', 'Under 15 min'], ['30', '15 to 30 min'], ['60', '30 to 60 min'], ['60+', 'Over an hour']] },
+  { key: 'mealsPerDay', type: 'one', short: 'Meals a day', title: 'How many meals a day?', options: [['2', '2 meals'], ['3', '3 meals'], ['4', '4 meals'], ['5', '5 meals']] },
+  { key: 'lovedFoods', type: 'loved', short: 'Foods you love', title: 'What do you love eating?', hint: 'We build your week around these.', optional: true },
+  { key: 'dislikedFoods', type: 'disliked', short: 'Leave out', title: 'Anything you never want to see?', hint: 'We keep these out of your plan.', optional: true },
+  { key: 'dietType', type: 'one', short: 'Diet', title: 'Do you follow a diet?', options: [['none', 'No restrictions', 'I eat everything'], ['vegetarian', 'Vegetarian', 'No meat or fish'], ['vegan', 'Vegan', 'No animal products'], ['keto', 'Keto', 'Low carb, high fat'], ['paleo', 'Paleo', 'Whole foods only'], ['mediterranean', 'Mediterranean', 'Vegetables, grains, olive oil']] },
+  { key: 'allergies', type: 'many', short: 'Allergies', title: 'Any allergies?', hint: 'Choose everything you must avoid.', optional: true, options: same(['Gluten', 'Dairy', 'Nuts', 'Soy', 'Eggs', 'Shellfish', 'Fish', 'Sesame', 'Corn', 'Wheat']) },
+  { key: 'conditions', type: 'many', short: 'Health', title: 'Any health conditions?', hint: 'We take these into account.', optional: true, options: same(['Diabetes', 'High blood pressure', 'High cholesterol', 'PCOS', 'IBS', 'Thyroid issues', 'Heart disease', 'None']) },
+  { key: 'budget', type: 'one', short: 'Budget', title: 'What is your weekly grocery budget?', options: [['budget', 'Budget-friendly', 'Keep it affordable'], ['moderate', 'Moderate', 'Balance quality and cost'], ['nolimit', 'No limit', 'Best ingredients']] },
+  { key: 'review', type: 'review', title: 'Ready when you are', hint: 'Tap anything you want to change.' },
 ]
 const REVIEW = questions.length
 
@@ -60,7 +54,7 @@ function describe(question, answers) {
 function Body({ answers, update }) {
   return (
     <div className="body-fields">
-      <div className="pills" role="group" aria-label="Gender">{['Male', 'Female', 'Other'].map(g => <Pill key={g} selected={answers.gender === g} onClick={() => update({ gender: g })}>{g}</Pill>)}</div>
+      <div className="tabs" role="group" aria-label="Gender">{['Male', 'Female', 'Other'].map(g => <button type="button" key={g} aria-pressed={answers.gender === g} onClick={() => update({ gender: g })}>{g}</button>)}</div>
       {bodyFields.map(([key, label, unit, min, max]) => (
         <div className="measure" key={key}>
           <label htmlFor={key}>{label}</label>
@@ -96,7 +90,7 @@ function Writing() {
   }, [])
   return (
     <main className="writing" role="status">
-      <div className="writing-plate"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="97" /><circle cx="100" cy="100" r="97" /><circle cx="100" cy="100" r="97" /></svg>{[dal, greens, beet].map(src => <img key={src} src={src} alt="" />)}</div>
+      <TickDial waiting><strong>{seconds}s</strong></TickDial>
       <h1>Writing your 7 days</h1>
       <p className="muted">{seconds < 20 ? 'This usually takes 10 to 15 seconds.' : 'Taking a little longer than usual. Please keep this page open.'}</p>
     </main>
@@ -206,9 +200,8 @@ export default function Onboarding() {
     <div className="ask">
       <header className="ask-bar">
         {step > 1 ? <button type="button" className="round" aria-label="Back" onClick={back}><Icon name="back" /></button> : <Link to="/dashboard" className="round" aria-label="Close"><Icon name="back" /></Link>}
-        <div className="ask-progress" role="progressbar" aria-label="Progress" aria-valuemin={1} aria-valuemax={REVIEW} aria-valuenow={step}><i style={{ width: `${(step / REVIEW) * 100}%` }} /></div>
+        <div className="ask-progress" role="progressbar" aria-label="Progress" aria-valuemin={1} aria-valuemax={REVIEW} aria-valuenow={step}>{questions.map((q, i) => <i key={q.key} className={i < step ? 'is-done' : ''} />)}</div>
       </header>
-      <img className="ask-bowl" key={question.bowl} src={question.bowl} alt="" />
       <main key={step} className={`ask-main is-${question.type}`}>
         <h1>{question.title}</h1>
         {question.hint && <p className="muted">{question.hint}</p>}
@@ -222,13 +215,13 @@ export default function Onboarding() {
             ))}
           </div>
         )}
-        {question.type === 'many' && <div className="pills pills-lg">{question.options.map(([id, label]) => <Pill key={id} selected={(answers[question.key] ?? []).includes(id)} onClick={() => toggle(id)}>{label}</Pill>)}</div>}
+        {question.type === 'many' && <div className="pills">{question.options.map(([id, label]) => <Pill key={id} selected={(answers[question.key] ?? []).includes(id)} onClick={() => toggle(id)}>{label}</Pill>)}</div>}
         {question.type === 'body' && <Body answers={answers} update={update} />}
         {question.type === 'loved' && <LovedFoods answers={answers} update={update} />}
         {question.type === 'disliked' && <FoodInput id="disliked" label="Foods you dislike" tags={answers.dislikedFoods ?? []} setTags={(dislikedFoods) => update({ dislikedFoods })} />}
         {question.type === 'review' && (
           <>
-            <ul className="review">
+            <ul className="review card">
               {questions.slice(0, -1).map((q, i) => <li key={q.key}><button type="button" onClick={() => goTo(i + 1, { edit: 1 })}><span>{q.short}</span><b>{describe(q, answers)}</b></button></li>)}
             </ul>
             <label className="label" htmlFor="notes">Anything else? (optional)</label>
@@ -241,8 +234,8 @@ export default function Onboarding() {
       {(question.type !== 'one' || answers[question.key]) && (
         <footer className="ask-foot">
           {question.type === 'review'
-            ? <button type="button" className="btn btn-lg" onClick={generate}>Generate my plan</button>
-            : <button type="button" className="btn btn-lg" onClick={next}>{question.optional && !answers[question.key]?.length ? 'Skip' : 'Continue'}</button>}
+            ? <button type="button" className="btn" onClick={generate}>Generate my plan</button>
+            : <button type="button" className="btn" onClick={next}>{question.optional && !answers[question.key]?.length ? 'Skip' : 'Continue'}</button>}
         </footer>
       )}
     </div>

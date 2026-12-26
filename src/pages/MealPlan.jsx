@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { regenerateMeal } from '../lib/regenerateMeal'
 import { cleanPlan, todayName } from '../lib/nutrition'
+import Groceries from '../components/Groceries'
 import DayView, { SwapSheet, WeekStrip } from '../components/DayView'
 import { AppShell, Icon, Sheet } from '../components/ui'
 
@@ -22,27 +23,6 @@ function AllergySheet({ onSubmit, onClose }) {
         </div>
       </form>
     </Sheet>
-  )
-}
-
-function Groceries({ items }) {
-  const [ticked, setTicked] = useState([])
-  const toggle = (i) => setTicked(prev => prev.includes(i) ? prev.filter(x => x !== i) : [...prev, i])
-  return (
-    <section className="groceries" aria-label="Weekly grocery list">
-      <p className="grocery-count"><strong>{items.length - ticked.length}</strong> left to buy</p>
-      <ul>
-        {items.map((item, i) => (
-          <li key={i}>
-            <label>
-              <input type="checkbox" checked={ticked.includes(i)} onChange={() => toggle(i)} />
-              <span>{item.item}</span>
-              {item.amount && <span className="amount">{item.amount}</span>}
-            </label>
-          </li>
-        ))}
-      </ul>
-    </section>
   )
 }
 
@@ -169,7 +149,6 @@ export default function MealPlan({ plan: initialPlan, title = 'Your week', onBac
             </div>
             <div hidden={tab !== 'meals'}>
               <WeekStrip days={plan.days} index={dayIndex} onPick={setDayIndex} />
-              <h2 className="day-name">{day.day}</h2>
               <DayView key={`${version}-${dayIndex}`} day={day} onSwap={(meal) => setSwap({ day: day.day, meal })} swapping={swappingMeal?.day === day.day ? swappingMeal.name : null} disabled={busy} />
             </div>
             <div hidden={tab !== 'groceries'}>

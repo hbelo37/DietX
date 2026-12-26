@@ -2,8 +2,6 @@ import { useState, useEffect } from 'react'
 import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/DietXAuthContext'
 import { Logo, Notice } from '../ui'
-import { MacroRing } from '../Dial'
-import curry from '../../assets/bowls/curry.webp'
 
 function GoogleLogo() {
   return (
@@ -41,13 +39,12 @@ function AuthScreen({ title, intro, form, footer }) {
   const { email, setEmail, password, setPassword, error, info, pending, googlePending, onSubmit, onGoogle } = form
   return (
     <div className="auth">
-      <header className="bar"><Logo to="/" /></header>
-      <div className="auth-art" aria-hidden="true"><MacroRing macros={{ protein: 22, carbs: 58, fat: 12 }} width={4}><img src={curry} alt="" /></MacroRing></div>
       <main className="auth-form">
+        <Logo to="/" />
         <h1>{title}</h1>
         <p className="muted">{intro}</p>
 
-        <button type="button" className="btn btn-quiet btn-lg" disabled={googlePending || pending} onClick={onGoogle}>
+        <button type="button" className="btn btn-quiet" disabled={googlePending || pending} onClick={onGoogle}>
           <GoogleLogo />
           {googlePending ? 'Redirecting to Google…' : 'Continue with Google'}
         </button>
@@ -65,7 +62,7 @@ function AuthScreen({ title, intro, form, footer }) {
           </div>
           <Notice>{error}</Notice>
           <Notice type="ok">{info}</Notice>
-          <button type="submit" className="btn btn-lg" disabled={pending}>
+          <button type="submit" className="btn" disabled={pending}>
             {pending ? form.pendingLabel : form.submitLabel}
           </button>
         </form>
@@ -135,7 +132,7 @@ export function Login() {
   return (
     <AuthScreen
       title="Welcome back"
-      intro="Your week is waiting."
+      intro="Sign in to see your week."
       form={{
         email, setEmail, password, setPassword, error, pending, googlePending,
         onSubmit: handleSubmit, onGoogle: handleGoogle,
@@ -196,7 +193,7 @@ export function SignUp() {
   return (
     <AuthScreen
       title="Create your account"
-      intro="Then a few quick questions, and your week is ready."
+      intro="Then answer a few questions to get your week."
       form={{
         email, setEmail, password, setPassword, error, info, pending, googlePending,
         onSubmit: handleSubmit, onGoogle: handleGoogle,

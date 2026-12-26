@@ -2,16 +2,24 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/DietXAuthContext'
 import { cleanPlan, todayName } from '../lib/nutrition'
-import DayView from '../components/DayView'
+import DayView, { WeekStrip } from '../components/DayView'
 import SavedPlanCard from '../components/SavedPlanCard'
+import { TickDial } from '../components/Dial'
 import { AppShell, Icon, Notice } from '../components/ui'
-import curry from '../assets/bowls/curry.webp'
+
+// The first meal of the day that is usually still ahead at this hour
+function nextMeal(meals) {
+  const until = { breakfast: 11, lunch: 15, snack: 18, dinner: 22 }
+  const hour = new Date().getHours()
+  return meals.findIndex(meal => hour < (until[String(meal.type).toLowerCase()] ?? 0))
+}
 
 export default function DietXDashboard() {
   const { getSavedMealPlans } = useAuth()
   const navigate = useNavigate()
   const [plans, setPlans] = useState(null)
   const [error, setError] = useState('')
+  const [picked, setPicked] = useState(null)
 
   useEffect(() => {
     let current = true
@@ -27,7 +35,9 @@ export default function DietXDashboard() {
   const open = (plan) => navigate('/saved-plans', { state: { planId: plan.id } })
   const [latest, ...others] = plans ?? []
   const days = latest ? cleanPlan(latest.plan_data).days : []
-  const today = days.find(day => day.day === todayName()) ?? days[0]
+  const today = days.findIndex(day => day.day === todayName())
+  const index = picked ?? Math.max(today, 0)
+  const day = days[index]
 
   return (
     <AppShell>
@@ -37,30 +47,32 @@ export default function DietXDashboard() {
 
         {plans?.length === 0 && (
           <section className="empty">
-            <img src={curry} alt="" />
-            <h1>Your first week starts here</h1>
-            <p className="muted">Answer a few quick questions. You get seven days of meals and one grocery list.</p>
+            <TickDial lit={-1}><strong>0</strong><span>kcal planned</span></TickDial>
+            <h1>Plan your first week</h1>
+            <p className="muted">Answer a few questions to get seven days of meals and one grocery list.</p>
             <Link to="/onboarding" className="btn">Build my week</Link>
           </section>
         )}
 
         {latest && (
           <>
-            <div className="plan-head">
-              <div>
-                <h1>{today?.day ?? 'Your latest plan'}</h1>
-                <p className="muted">From {latest.plan_name}</p>
-              </div>
-              <div className="plan-actions"><button type="button" className="btn btn-quiet" onClick={() => open(latest)}>Open full week<Icon name="next" /></button></div>
+            <div className="page-head">
+              <h1>{index === today ? 'Today' : day?.day ?? 'Your latest plan'}</h1>
+              <button type="button" className="text-btn" onClick={() => open(latest)}>Open plan<Icon name="next" /></button>
             </div>
-            {today?.meals.length > 0 ? <DayView day={today} firstOpen={null} /> : <p className="empty-note">This plan has no meals in it.</p>}
+            {day ? (
+              <>
+                <WeekStrip days={days} index={index} onPick={setPicked} />
+                <DayView key={index} day={day} next={index === today ? nextMeal(day.meals) : null} />
+              </>
+            ) : <p className="empty-note">This plan has no meals in it.</p>}
           </>
         )}
 
         {others.length > 0 && (
           <section className="more">
             <h2>Earlier plans</h2>
-            <div className="plan-grid">{others.slice(0, 3).map(plan => <SavedPlanCard key={plan.id} plan={plan} onOpen={() => open(plan)} />)}</div>
+            <div className="card">{others.slice(0, 3).map(plan => <SavedPlanCard key={plan.id} plan={plan} onOpen={() => open(plan)} />)}</div>
           </section>
         )}
       </main>
