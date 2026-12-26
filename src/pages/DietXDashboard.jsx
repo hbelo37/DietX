@@ -1,73 +1,55 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/DietXAuthContext'
+import { Icon, PageHeader, TopBar } from '../components/ui'
+import SavedPlanCard from '../components/SavedPlanCard'
 
 export default function DietXDashboard() {
-  const { user, signOut } = useAuth()
+  const { user, signOut, getSavedMealPlans } = useAuth()
+  const [latest, setLatest] = useState(null)
+
+  useEffect(() => {
+    let current = true
+    getSavedMealPlans()
+      .then(plans => { if (current) setLatest(plans[0] ?? null) })
+      .catch(err => console.error('Error loading latest plan:', err))
+    return () => { current = false }
+  }, [getSavedMealPlans])
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--cream)' }}>
-      <div style={{
-        background: 'linear-gradient(135deg, #1a3a2a 0%, #2d6a4f 60%, #52b788 100%)',
-        padding: '40px 24px',
-      }}>
-        <div style={{ maxWidth: '900px', margin: '0 auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
-          <div>
-            <h1 style={{ color: 'white', fontSize: '28px', fontWeight: '700', marginBottom: '6px' }}>⚡ DietX</h1>
-            <p style={{ color: 'rgba(255,255,255,0.85)', fontSize: '14px' }}>
-              {user?.email ? `Signed in as ${user.email}` : 'Dashboard'}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => signOut()}
-            style={{
-              padding: '10px 20px',
-              borderRadius: '100px',
-              border: '1px solid rgba(255,255,255,0.35)',
-              background: 'rgba(255,255,255,0.12)',
-              color: 'white',
-              fontWeight: '600',
-              cursor: 'pointer',
-              fontSize: '14px',
-            }}
-          >
-            Sign out
-          </button>
-        </div>
-      </div>
+    <div className="screen screen-wide">
+      <TopBar left={<button type="button" className="back-btn" onClick={() => signOut()}>Sign out</button>} />
+      <main className="content">
+        <PageHeader title="Where to next?">{user?.email ? `Signed in as ${user.email}` : ''}</PageHeader>
 
-      <div style={{ maxWidth: '900px', margin: '0 auto', padding: '40px 24px' }}>
-        <h2 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--green-dark)', marginBottom: '20px' }}>Where to next?</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '20px' }}>
-          <Link
-            to="/onboarding"
-            className="btn-primary"
-            style={{ display: 'block', textAlign: 'center', textDecoration: 'none', padding: '24px', borderRadius: '16px' }}
-          >
-            <span style={{ fontSize: '28px', display: 'block', marginBottom: '10px' }}>✨</span>
-            <span style={{ fontWeight: '700', fontSize: '17px', color: 'inherit' }}>New meal plan</span>
-            <p style={{ marginTop: '8px', fontSize: '13px', opacity: 0.9 }}>Run the wizard and generate a personalized 7-day plan</p>
+        <nav className="stack group" aria-label="Main">
+          <Link to="/onboarding" className="surface-row">
+            <Icon name="plus" />
+            <span>
+              <span className="grocery-title" style={{ display: 'block' }}>New meal plan</span>
+              <span className="grocery-meta" style={{ display: 'block' }}>Answer five short steps and get a 7-day plan</span>
+            </span>
+            <Icon name="down" />
           </Link>
+          <Link to="/saved-plans" className="surface-row">
+            <Icon name="save" />
+            <span>
+              <span className="grocery-title" style={{ display: 'block' }}>Saved plans</span>
+              <span className="grocery-meta" style={{ display: 'block' }}>View plans you&apos;ve saved to your account</span>
+            </span>
+            <Icon name="down" />
+          </Link>
+        </nav>
 
-          <Link
-            to="/saved-plans"
-            style={{
-              display: 'block',
-              textAlign: 'center',
-              textDecoration: 'none',
-              padding: '24px',
-              borderRadius: '16px',
-              background: '#ffffff',
-              border: '1px solid #e5e7eb',
-              color: 'var(--green-dark)',
-            }}
-          >
-            <span style={{ fontSize: '28px', display: 'block', marginBottom: '10px' }}>📋</span>
-            <span style={{ fontWeight: '700', fontSize: '17px' }}>Saved plans</span>
-            <p style={{ marginTop: '8px', fontSize: '13px', color: 'var(--text-mid)' }}>View plans you&apos;ve saved to your account</p>
-          </Link>
-        </div>
-      </div>
+        {latest && (
+          <section>
+            <h2 className="group-title">Your latest plan</h2>
+            <div className="stack card-grid">
+              <SavedPlanCard plan={latest} action={<Link to="/saved-plans" state={{ planId: latest.id }} className="swap-btn">View Plan</Link>} />
+            </div>
+          </section>
+        )}
+      </main>
     </div>
   )
 }

@@ -1,20 +1,26 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/DietXAuthContext'
+import { Notice, PageHeader, TopBar } from '../components/ui'
+import SavedPlanCard from '../components/SavedPlanCard'
 import MealPlan from './MealPlan'
 
 export default function SavedMealPlans() {
   const { getSavedMealPlans, saveMealPlan } = useAuth()
+  const location = useLocation()
   const [plans, setPlans] = useState([])
   const [loading, setLoading] = useState(true)
-  const [viewingPlan, setViewingPlan] = useState(null)
+  const [error, setError] = useState('')
+  // The dashboard can link straight to one plan
+  const [viewingId, setViewingId] = useState(location.state?.planId ?? null)
 
   const loadPlans = useCallback(async () => {
     try {
-      const data = await getSavedMealPlans()
-      setPlans(data || [])
+      setPlans(await getSavedMealPlans())
+      setError('')
     } catch (err) {
       console.error('Error loading plans:', err)
+      setError('We could not load your saved plans. Please refresh to try again.')
     } finally {
       setLoading(false)
     }
@@ -24,82 +30,49 @@ export default function SavedMealPlans() {
     loadPlans()
   }, [loadPlans])
 
+  const view = (id) => {
+    setViewingId(id)
+    window.scrollTo(0, 0)
+  }
+
+  const viewingPlan = plans.find(plan => plan.id === viewingId)
   if (viewingPlan) {
     return (
       <MealPlan
         plan={viewingPlan.plan_data}
-        onBack={() => setViewingPlan(null)}
+        onBack={() => view(null)}
         onSave={async (currentPlan) => {
           const planName = `${viewingPlan.plan_name} (updated ${new Date().toLocaleDateString()})`
           await saveMealPlan(planName, currentPlan)
           await loadPlans()
-          setViewingPlan(null)
+          view(null)
         }}
       />
     )
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--cream)' }}>
-      <div style={{
-        background: 'linear-gradient(135deg, #1a3a2a 0%, #2d6a4f 60%, #52b788 100%)',
-        padding: '40px 24px',
-      }}>
-        <h1 style={{ color: 'white', fontSize: '28px', fontWeight: '700' }}>
-          📋 Your Saved Meal Plans
-        </h1>
-      </div>
-
-      <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '40px 24px' }}>
+    <div className="screen screen-wide">
+      <TopBar backTo="/dashboard" />
+      <main className="content">
+        <PageHeader title="Your saved plans" />
         {loading ? (
-          <p>Loading...</p>
+          <p className="loading" role="status">Loading…</p>
+        ) : error ? (
+          <Notice>{error}</Notice>
         ) : plans.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px' }}>
-            <p style={{ color: 'var(--text-mid)', marginBottom: '16px' }}>
-              No saved plans yet. Create your first one!
-            </p>
-            <Link to="/onboarding" className="btn-primary">
-              ✨ Create Meal Plan
-            </Link>
+          <div className="stack">
+            <p className="group-note">No saved plans yet. Create your first one.</p>
+            <Link to="/onboarding" className="pill-btn pill-primary">Create Meal Plan</Link>
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
+          <div className="meal-list card-grid">
             {plans.map(plan => (
-              <div key={plan.id} style={{
-                background: '#f9fafb',
-                border: '1px solid #e5e7eb',
-                borderRadius: '12px',
-                padding: '20px'
-              }}>
-                <h3 style={{ color: 'var(--green-dark)', marginBottom: '8px' }}>
-                  {plan.plan_name}
-                </h3>
-                <p style={{ color: 'var(--text-mid)', fontSize: '13px' }}>
-                  Created {new Date(plan.created_at).toLocaleDateString()}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setViewingPlan(plan)}
-                  style={{
-                    marginTop: '16px',
-                    width: '100%',
-                    padding: '10px 16px',
-                    borderRadius: '8px',
-                    border: '1px solid var(--green-mid)',
-                    background: 'white',
-                    color: 'var(--green-mid)',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    fontSize: '13px'
-                  }}
-                >
-                  View Plan
-                </button>
-              </div>
+              <SavedPlanCard key={plan.id} plan={plan} action={<button type="button" className="swap-btn" onClick={() => view(plan.id)}>View Plan</button>} />
             ))}
           </div>
         )}
-      </div>
+      </main>
     </div>
   )
 }
