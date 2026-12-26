@@ -37,7 +37,15 @@ export default function HealthStep({ data, onUpdate, onBack, setMealPlan }) {
     onUpdate({ conditions, budget, notes })
 
     try {
-      setMealPlan(await postJson('/api/generate-plan', { profile: { ...data, conditions, budget, notes } }))
+      const plan = await postJson('/api/generate-plan', { profile: { ...data, conditions, budget, notes } })
+      // Kept with the plan, including when it is saved, so that meal swaps respect it.
+      const dietary = {
+        allergies: data.allergies ?? [],
+        dietType: data.dietType ?? '',
+        dislikedFoods: data.dislikedFoods ?? [],
+        conditions,
+      }
+      setMealPlan({ ...plan, dietary })
     } catch (err) {
       console.error('Error generating plan:', err)
       alert(`Error generating plan: ${err.message}`)
