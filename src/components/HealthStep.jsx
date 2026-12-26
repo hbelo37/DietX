@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import Groq from 'groq-sdk'
-import { GROQ_MODEL } from '../lib/groqModel.js'
+import { postJson } from '../lib/api.js'
 
 const healthConditions = [
   { id: 'Diabetes', emoji: '🩸' },
@@ -18,14 +17,6 @@ const budgets = [
   { id: 'moderate', label: 'Moderate', desc: 'Balance of quality & cost', emoji: '💳' },
   { id: 'nolimit', label: 'No limit', desc: 'Best ingredients, no restrictions', emoji: '✨' },
 ]
-
-const goalLabels = {
-  lose: 'Lose weight',
-  muscle: 'Gain muscle',
-  maintain: 'Maintain weight',
-  healthy: 'Eat healthier',
-  energy: 'More energy',
-}
 
 export default function HealthStep({ data, onUpdate, onBack, setMealPlan }) {
   const [conditions, setConditions] = useState(data.conditions || [])
@@ -46,142 +37,10 @@ export default function HealthStep({ data, onUpdate, onBack, setMealPlan }) {
     onUpdate({ conditions, budget, notes })
 
     try {
-      const client = new Groq({
-        apiKey: import.meta.env.VITE_GROQ_API_KEY,
-        dangerouslyAllowBrowser: true
-      })
-
-      // Handle both old single goal (string) and new multi goals (array)
-      const goalsArray = Array.isArray(data.goals)
-        ? data.goals
-        : data.goal
-          ? [data.goal]
-          : []
-      const goalsText = goalsArray.map(g => goalLabels[g] || g).join(', ') || 'General health'
-
-      const userProfile = `
-        Age: ${data.age}, Gender: ${data.gender}, Height: ${data.height}cm, Weight: ${data.weight}kg
-        Goals: ${goalsText}, Activity: ${data.activity}
-        Max cooking time: ${data.cookingTime} mins, Meals per day: ${data.mealsPerDay}
-        Foods they love: ${data.lovedFoods?.join(', ') || 'none'}
-        Foods they dislike: ${data.dislikedFoods?.join(', ') || 'none'}
-        Diet type: ${data.dietType}, Allergies: ${data.allergies?.join(', ') || 'none'}
-        Health conditions: ${conditions.join(', ')}, Budget: ${budget}
-        Additional notes: ${notes || 'none'}
-      `
-
-      const response = await client.chat.completions.create({
-        model: GROQ_MODEL,
-        reasoning_effort: 'low',
-        messages: [
-          {
-            role: 'system',
-            content: `You are an expert nutritionist and professional chef. Generate a highly varied, creative and detailed 7-day meal plan.
-
-VARIETY RULES - STRICTLY FOLLOW:
-- Every single meal across all 7 days must be UNIQUE - never repeat the same dish twice
-- Use loved foods in different preparations each day. Example: if they love chicken → Monday=Grilled Chicken Bowl, Tuesday=Chicken Curry, Wednesday=Chicken Stir Fry, Thursday=Lemon Herb Baked Chicken, Friday=Chicken Soup
-- Vary cooking styles daily: grilling, baking, stir-frying, steaming, slow cooking, sauteing
-- Vary cuisines across the week: Indian, Mediterranean, Asian, Mexican, Middle Eastern, Continental
-- Breakfast must never repeat: rotate between egg dishes, porridges, smoothie bowls, parathas, toasts, idli, upma, omelettes, pancakes
-
-GOAL-BASED NUTRITION RULES:
-- If goals include "Lose weight": calorie deficit, high fiber, low refined carbs, lean proteins
-- If goals include "Gain muscle": calorie surplus, high protein (2g per kg bodyweight), complex carbs around workouts
-- If goals include "Maintain weight": balanced macros, maintenance calories
-- If goals include "Eat healthier": whole foods, minimal processed ingredients, rich in micronutrients
-- If goals include "More energy": complex carbs, iron-rich foods, B-vitamin sources, avoid sugar spikes
-- If multiple goals selected, balance the nutrition approach to serve all goals simultaneously
-
-RECIPE RULES - BE VERY SPECIFIC:
-- Description must be a clear step-by-step mini recipe of 2-3 short sentences
-- Always mention exact cooking technique, time and temperature
-- Good example: "Heat 10g oil in pan over medium heat. Add 5g minced garlic, sauté 30 seconds. Add 150g chicken breast cubed, season with 3g cumin and 2g paprika, cook 8 minutes until golden. Serve over 120g cooked rice garnished with fresh coriander."
-- Bad example (never do this): "Cook chicken with spices and serve with rice"
-
-STRICT MEASUREMENT RULES:
-- Use grams for all weighed ingredients: meats, vegetables, grains, dairy, oils, spices, liquids
-- Use whole numbers for countable items: eggs ("2 eggs"), roti ("2 rotis"), banana ("1 banana")
-- Never use cups, bowls, tablespoons, teaspoons or any volumetric measurement
-- Grocery list must follow same rules
-
-IMPORTANT FOR JSON VALIDITY:
-- Keep descriptions to max 3 short sentences to avoid response cutoff
-- Keep ingredient lists to max 6 items per meal
-- Output compact JSON on a single line, with no indentation or line breaks
-- Return ONLY valid JSON, no extra text before or after
-
-Return ONLY valid JSON in this exact format:
-{
-  "summary": "2-3 sentence explanation of why this plan works for this person",
-  "groceryList": [{"item": "Chicken breast", "amount": "500g"}],
-  "days": [
-    {
-      "day": "Monday",
-      "totalCalories": 1800,
-      "protein": 120,
-      "carbs": 180,
-      "fat": 60,
-      "meals": [
-        {
-          "type": "BREAKFAST",
-          "name": "Meal name",
-          "description": "Step by step cooking instructions here, 2-3 short sentences",
-          "ingredients": [{"name": "ingredient", "amount": "150g"}],
-          "calories": 400,
-          "protein": 30,
-          "carbs": 45,
-          "fat": 12,
-          "prepTime": 10
-        }
-      ],
-      "whyThisWorks": "One sentence explanation for this day"
-    }
-  ]
-}
-Include breakfast, lunch, dinner and snacks based on meals per day. Strictly avoid disliked foods and allergens. Incorporate loved foods creatively.`
-          },
-          { role: 'user', content: `Generate a 7-day meal plan for: ${userProfile}` }
-        ],
-        temperature: 0.8,
-        // Prompt + this must stay under 8,000: Groq's free-tier tokens-per-minute limit for this model
-        max_completion_tokens: 6500,
-      })
-
-      if (response.choices[0].finish_reason === 'length') {
-        alert('The meal plan was too long and got cut off. Please try again, or choose fewer meals per day.')
-        return
-      }
-
-      const content = response.choices[0].message.content
-      console.log('Raw response:', content)
-
-      try {
-        const jsonMatch = content.match(/\{[\s\S]*\}/)
-        if (jsonMatch) {
-          let jsonStr = jsonMatch[0]
-          jsonStr = jsonStr
-            .replace(/,\s*\]/g, ']')
-            .replace(/,\s*\}/g, '}')
-          const plan = JSON.parse(jsonStr)
-          setMealPlan(plan)
-        } else {
-          throw new Error('No JSON found in response')
-        }
-      } catch (parseErr) {
-        console.error('Parse error:', parseErr)
-        alert('Error parsing meal plan. Trying again may help!')
-      }
-
+      setMealPlan(await postJson('/api/generate-plan', { profile: { ...data, conditions, budget, notes } }))
     } catch (err) {
       console.error('Error generating plan:', err)
-      if (err?.status === 401) {
-        alert('Error generating plan. Please check your Groq API key.')
-      } else if (err?.status === 429) {
-        alert('The AI service is busy or its usage limit was reached. Please wait a minute and try again.')
-      } else {
-        alert(`Error generating plan: ${err?.error?.error?.message || err?.message || 'Unknown error'}`)
-      }
+      alert(`Error generating plan: ${err.message}`)
     } finally {
       setLoading(false)
     }

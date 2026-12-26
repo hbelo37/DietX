@@ -1,3 +1,19 @@
+# DietX
+
+## Environment variables
+
+| Name | Where it is used |
+|---|---|
+| `GROQ_API_KEY` | Server only (`api/`). Never give it a `VITE_` prefix: those are published in the site's JavaScript. |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Browser and server |
+| `VITE_USDA_API_KEY` | Browser (food search) |
+
+## Running locally
+
+AI features need the `api/` functions, which `npm run dev` does not serve. Use `npx vercel dev` instead.
+
+---
+
 # React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
