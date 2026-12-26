@@ -1,18 +1,9 @@
 import { useState, useEffect } from 'react'
 import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/DietXAuthContext'
+import { Notice } from '../ui'
+import dal from '../../assets/photos/dal.webp'
 
-const labelStyle = { display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '6px', color: 'var(--text-dark)' }
-const heroShell = {
-  minHeight: '100vh',
-  background: 'var(--cream)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  padding: '24px',
-  position: 'relative',
-  overflow: 'hidden',
-}
 function GoogleLogo() {
   return (
     <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -23,14 +14,6 @@ function GoogleLogo() {
     </svg>
   )
 }
-
-const oauthDividerStyle = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: '12px',
-  margin: '0 0 18px',
-}
-const oauthDividerLine = { flex: 1, height: '1px', background: '#e8ede9' }
 
 function oauthErrorFromUrl(search, hash) {
   const qp = new URLSearchParams(search)
@@ -53,22 +36,46 @@ function oauthErrorFromUrl(search, hash) {
   }
 }
 
-const gradientBg = (
-  <>
-    <div style={{
-      position: 'absolute', top: '-80px', right: '-80px',
-      width: '280px', height: '280px', borderRadius: '50%',
-      background: 'rgba(82, 183, 136, 0.12)',
-      pointerEvents: 'none',
-    }} />
-    <div style={{
-      position: 'absolute', bottom: '-60px', left: '-40px',
-      width: '200px', height: '200px', borderRadius: '50%',
-      background: 'rgba(26, 58, 42, 0.06)',
-      pointerEvents: 'none',
-    }} />
-  </>
-)
+function AuthScreen({ title, intro, form, footer }) {
+  const { email, setEmail, password, setPassword, error, info, pending, googlePending, onSubmit, onGoogle } = form
+  return (
+    <div className="auth">
+      <div className="auth-side">
+        <header className="site-header"><Link to="/" className="wordmark" aria-label="DietX home">DietX</Link></header>
+        <main className="auth-form">
+          <h1 className="title">{title}</h1>
+          <p className="lead">{intro}</p>
+
+          <button type="button" className="btn-outline google-btn" disabled={googlePending || pending} onClick={onGoogle}>
+            <GoogleLogo />
+            {googlePending ? 'Redirecting to Google…' : 'Continue with Google'}
+          </button>
+
+          <div className="divider">or with email</div>
+
+          <form onSubmit={onSubmit}>
+            <div>
+              <label className="field-label" htmlFor="email">Email</label>
+              <input id="email" className="field" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="password">Password</label>
+              <input id="password" className="field" type="password" autoComplete={form.passwordAutoComplete} minLength={form.passwordMinLength} value={password} onChange={e => setPassword(e.target.value)} required />
+            </div>
+            <Notice>{error}</Notice>
+            <Notice type="ok">{info}</Notice>
+            <button type="submit" className="btn-primary" disabled={pending}>
+              {pending ? form.pendingLabel : form.submitLabel}
+            </button>
+          </form>
+
+          <p className="auth-foot">{footer}</p>
+        </main>
+      </div>
+      <div className="auth-photo"><img src={dal} alt="" /></div>
+    </div>
+  )
+}
 
 export function Login() {
   const { user, loading, authError, signIn, signInWithGoogle } = useAuth()
@@ -127,73 +134,16 @@ export function Login() {
   }
 
   return (
-    <div style={heroShell}>
-      {gradientBg}
-      <div className="card fade-up" style={{ width: '100%', maxWidth: '420px', padding: '40px 36px', position: 'relative', zIndex: 1 }}>
-        <div style={{
-          display: 'inline-flex', alignItems: 'center', gap: '8px',
-          background: 'var(--green-pale)', borderRadius: '100px',
-          padding: '6px 14px', marginBottom: '16px',
-        }}>
-          <span style={{ fontSize: '14px' }}>🌿</span>
-          <span style={{ color: 'var(--green-mid)', fontSize: '12px', fontWeight: '600' }}>Welcome back</span>
-        </div>
-        <h1 className="font-display" style={{ fontSize: 'clamp(26px, 5vw, 32px)', fontWeight: '700', color: 'var(--green-dark)', marginBottom: '8px' }}>⚡ DietX</h1>
-        <p style={{ color: 'var(--text-mid)', marginBottom: '22px', fontSize: '15px', lineHeight: 1.5 }}>Sign in to save plans and pick up where you left off.</p>
-
-        <button
-          type="button"
-          disabled={googlePending || pending}
-          onClick={handleGoogle}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '10px',
-            padding: '14px 18px',
-            borderRadius: '14px',
-            border: '1.5px solid #e8ede9',
-            background: 'var(--white)',
-            cursor: googlePending || pending ? 'not-allowed' : 'pointer',
-            fontFamily: 'Georgia, serif',
-            fontSize: '15px',
-            fontWeight: '600',
-            color: 'var(--text-dark)',
-            opacity: googlePending ? 0.85 : 1,
-            boxSizing: 'border-box',
-          }}
-        >
-          <GoogleLogo />
-          {googlePending ? 'Redirecting to Google…' : 'Continue with Google'}
-        </button>
-
-        <div style={{ ...oauthDividerStyle, marginTop: '22px' }}>
-          <div style={oauthDividerLine} />
-          <span style={{ fontSize: '12px', color: 'var(--text-light)', fontWeight: '600', flexShrink: 0 }}>or with email</span>
-          <div style={oauthDividerLine} />
-        </div>
-
-        <form onSubmit={handleSubmit}>
-          <label style={labelStyle}>Email</label>
-          <input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required className="input-field" style={{ marginBottom: '16px' }} />
-
-          <label style={labelStyle}>Password</label>
-          <input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required className="input-field" style={{ marginBottom: '12px' }} />
-
-          {error && <p style={{ color: '#b91c1c', fontSize: '13px', marginBottom: '12px' }}>{error}</p>}
-
-          <button type="submit" disabled={pending} className="btn-primary" style={{ width: '100%', justifyContent: 'center', fontWeight: '600', marginTop: '4px' }}>
-            {pending ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
-
-        <p style={{ textAlign: 'center', marginTop: '24px', fontSize: '14px', color: 'var(--text-mid)', fontFamily: 'Georgia, serif' }}>
-          Need an account?{' '}
-          <Link to="/signup" style={{ color: 'var(--green-mid)', fontWeight: '600' }}>Sign up</Link>
-        </p>
-      </div>
-    </div>
+    <AuthScreen
+      title="Welcome back"
+      intro="Sign in to save plans and pick up where you left off."
+      form={{
+        email, setEmail, password, setPassword, error, pending, googlePending,
+        onSubmit: handleSubmit, onGoogle: handleGoogle,
+        passwordAutoComplete: 'current-password', submitLabel: 'Sign in', pendingLabel: 'Signing in…',
+      }}
+      footer={<>Need an account? <Link to="/signup">Sign up</Link></>}
+    />
   )
 }
 
@@ -245,73 +195,15 @@ export function SignUp() {
   }
 
   return (
-    <div style={heroShell}>
-      {gradientBg}
-      <div className="card fade-up" style={{ width: '100%', maxWidth: '420px', padding: '40px 36px', position: 'relative', zIndex: 1 }}>
-        <div style={{
-          display: 'inline-flex', alignItems: 'center', gap: '8px',
-          background: 'var(--green-pale)', borderRadius: '100px',
-          padding: '6px 14px', marginBottom: '16px',
-        }}>
-          <span style={{ fontSize: '14px' }}>✨</span>
-          <span style={{ color: 'var(--green-mid)', fontSize: '12px', fontWeight: '600' }}>Join DietX</span>
-        </div>
-        <h1 className="font-display" style={{ fontSize: 'clamp(26px, 5vw, 32px)', fontWeight: '700', color: 'var(--green-dark)', marginBottom: '8px' }}>⚡ DietX</h1>
-        <p style={{ color: 'var(--text-mid)', marginBottom: '22px', fontSize: '15px', lineHeight: 1.5 }}>Create an account to save meal plans and preferences.</p>
-
-        <button
-          type="button"
-          disabled={googlePending || pending}
-          onClick={handleGoogle}
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '10px',
-            padding: '14px 18px',
-            borderRadius: '14px',
-            border: '1.5px solid #e8ede9',
-            background: 'var(--white)',
-            cursor: googlePending || pending ? 'not-allowed' : 'pointer',
-            fontFamily: 'Georgia, serif',
-            fontSize: '15px',
-            fontWeight: '600',
-            color: 'var(--text-dark)',
-            opacity: googlePending ? 0.85 : 1,
-            boxSizing: 'border-box',
-          }}
-        >
-          <GoogleLogo />
-          {googlePending ? 'Redirecting to Google…' : 'Continue with Google'}
-        </button>
-
-        <div style={{ ...oauthDividerStyle, marginTop: '22px' }}>
-          <div style={oauthDividerLine} />
-          <span style={{ fontSize: '12px', color: 'var(--text-light)', fontWeight: '600', flexShrink: 0 }}>or with email</span>
-          <div style={oauthDividerLine} />
-        </div>
-
-        <form onSubmit={handleSubmit}>
-          <label style={labelStyle}>Email</label>
-          <input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required className="input-field" style={{ marginBottom: '16px' }} />
-
-          <label style={labelStyle}>Password</label>
-          <input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required minLength={6} className="input-field" style={{ marginBottom: '12px' }} />
-
-          {error && <p style={{ color: '#b91c1c', fontSize: '13px', marginBottom: '8px' }}>{error}</p>}
-          {info && <p style={{ color: 'var(--green-mid)', fontSize: '13px', marginBottom: '12px', lineHeight: 1.5 }}>{info}</p>}
-
-          <button type="submit" disabled={pending} className="btn-primary" style={{ width: '100%', justifyContent: 'center', fontWeight: '600', marginTop: '4px' }}>
-            {pending ? 'Creating account…' : 'Sign up'}
-          </button>
-        </form>
-
-        <p style={{ textAlign: 'center', marginTop: '24px', fontSize: '14px', color: 'var(--text-mid)', fontFamily: 'Georgia, serif' }}>
-          Already have an account?{' '}
-          <Link to="/login" style={{ color: 'var(--green-mid)', fontWeight: '600' }}>Sign in</Link>
-        </p>
-      </div>
-    </div>
+    <AuthScreen
+      title="Create your account"
+      intro="Save your meal plans and preferences in one place."
+      form={{
+        email, setEmail, password, setPassword, error, info, pending, googlePending,
+        onSubmit: handleSubmit, onGoogle: handleGoogle,
+        passwordAutoComplete: 'new-password', passwordMinLength: 6, submitLabel: 'Sign up', pendingLabel: 'Creating account…',
+      }}
+      footer={<>Already have an account? <Link to="/login">Sign in</Link></>}
+    />
   )
 }

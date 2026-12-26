@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import { StepIntro, StepActions, Toggle } from './ui'
 
 const goals = [
-  { id: 'lose', label: 'Lose weight', emoji: '🔥' },
-  { id: 'muscle', label: 'Gain muscle', emoji: '💪' },
-  { id: 'maintain', label: 'Maintain weight', emoji: '⚖️' },
-  { id: 'healthy', label: 'Eat healthier', emoji: '🥗' },
-  { id: 'energy', label: 'More energy', emoji: '⚡' },
+  { id: 'lose', label: 'Lose weight' },
+  { id: 'muscle', label: 'Gain muscle' },
+  { id: 'maintain', label: 'Maintain weight' },
+  { id: 'healthy', label: 'Eat healthier' },
+  { id: 'energy', label: 'More energy' },
 ]
 
 export default function StatsStep({ data, onUpdate, onNext }) {
@@ -15,6 +16,8 @@ export default function StatsStep({ data, onUpdate, onNext }) {
   const [weight, setWeight] = useState(data.weight || '')
   const [selectedGoals, setSelectedGoals] = useState(data.goals || [])
 
+  const [error, setError] = useState('')
+
   const toggleGoal = (id) => {
     setSelectedGoals(prev =>
       prev.includes(id) ? prev.filter(g => g !== id) : [...prev, id]
@@ -23,7 +26,7 @@ export default function StatsStep({ data, onUpdate, onNext }) {
 
   const handleNext = () => {
     if (!age || !gender || !height || !weight || selectedGoals.length === 0) {
-      alert('Please fill in all fields and select at least one goal')
+      setError('Please fill in all fields and select at least one goal')
       return
     }
     onUpdate({ age, gender, height, weight, goals: selectedGoals })
@@ -31,113 +34,44 @@ export default function StatsStep({ data, onUpdate, onNext }) {
   }
 
   return (
-    <div className="card" style={{ padding: '36px 32px' }}>
-      {/* Title */}
-      <div style={{ marginBottom: '32px' }}>
-        <p style={{ fontSize: '13px', fontWeight: '600', color: 'var(--green-light)', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: '8px' }}>
-          Step 1 of 5
-        </p>
-        <h2 className="font-display" style={{ fontSize: '28px', fontWeight: '700', color: 'var(--green-dark)', marginBottom: '8px' }}>
-          Tell us about yourself 🌱
-        </h2>
-        <p style={{ color: 'var(--text-mid)', fontSize: '15px', lineHeight: '1.5' }}>
-          Let's start with the basics so we can personalize your plan.
-        </p>
-      </div>
+    <>
+      <StepIntro title="Tell us about yourself">Let&apos;s start with the basics so we can personalize your plan.</StepIntro>
 
-      {/* Age & Gender */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+      <div className="field-grid">
         <div>
-          <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-dark)', display: 'block', marginBottom: '8px' }}>
-            Age
-          </label>
-          <input
-            type="number"
-            placeholder="28"
-            value={age}
-            onChange={e => setAge(e.target.value)}
-            className="input-field"
-          />
+          <label className="field-label" htmlFor="age">Age</label>
+          <input id="age" className="field" type="number" inputMode="numeric" placeholder="28" value={age} onChange={e => setAge(e.target.value)} />
         </div>
         <div>
-          <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-dark)', display: 'block', marginBottom: '8px' }}>
-            Gender
-          </label>
-          <select
-            value={gender}
-            onChange={e => setGender(e.target.value)}
-            className="input-field"
-            style={{ cursor: 'pointer' }}
-          >
+          <label className="field-label" htmlFor="gender">Gender</label>
+          <select id="gender" className="field" value={gender} onChange={e => setGender(e.target.value)}>
             <option value="">Select</option>
             <option>Male</option>
             <option>Female</option>
             <option>Other</option>
           </select>
         </div>
-      </div>
-
-      {/* Height & Weight */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '28px' }}>
         <div>
-          <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-dark)', display: 'block', marginBottom: '8px' }}>
-            Height (cm)
-          </label>
-          <input
-            type="number"
-            placeholder="175"
-            value={height}
-            onChange={e => setHeight(e.target.value)}
-            className="input-field"
-          />
+          <label className="field-label" htmlFor="height">Height (cm)</label>
+          <input id="height" className="field" type="number" inputMode="decimal" placeholder="175" value={height} onChange={e => setHeight(e.target.value)} />
         </div>
         <div>
-          <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-dark)', display: 'block', marginBottom: '8px' }}>
-            Weight (kg)
-          </label>
-          <input
-            type="number"
-            placeholder="70"
-            value={weight}
-            onChange={e => setWeight(e.target.value)}
-            className="input-field"
-          />
+          <label className="field-label" htmlFor="weight">Weight (kg)</label>
+          <input id="weight" className="field" type="number" inputMode="decimal" placeholder="70" value={weight} onChange={e => setWeight(e.target.value)} />
         </div>
       </div>
 
-      {/* Goals — multi-select */}
-      <div style={{ marginBottom: '36px' }}>
-        <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-dark)', display: 'block', marginBottom: '4px' }}>
-          What are your goals?
-        </label>
-        <p style={{ fontSize: '12px', color: 'var(--text-mid)', marginBottom: '12px' }}>
-          Select all that apply
-        </p>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+      <section className="group">
+        <h2 className="group-title">What are your goals?</h2>
+        <p className="small">Select all that apply.</p>
+        <div className="pills">
           {goals.map(g => (
-            <button
-              key={g.id}
-              onClick={() => toggleGoal(g.id)}
-              className={`pill-btn ${selectedGoals.includes(g.id) ? 'selected' : ''}`}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-            >
-              <span>{g.emoji}</span> {g.label}
-            </button>
+            <Toggle key={g.id} selected={selectedGoals.includes(g.id)} onClick={() => toggleGoal(g.id)}>{g.label}</Toggle>
           ))}
         </div>
-        {selectedGoals.length > 0 && (
-          <p style={{ fontSize: '12px', color: 'var(--green-light)', marginTop: '10px', fontWeight: '500' }}>
-            {selectedGoals.length} goal{selectedGoals.length > 1 ? 's' : ''} selected
-          </p>
-        )}
-      </div>
+      </section>
 
-      {/* Navigation */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <button className="btn-primary" onClick={handleNext}>
-          Continue <span>→</span>
-        </button>
-      </div>
-    </div>
+      <StepActions onNext={handleNext} error={error} />
+    </>
   )
 }

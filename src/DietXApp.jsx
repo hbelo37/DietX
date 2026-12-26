@@ -1,6 +1,9 @@
-import { useState } from 'react'
-import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Routes, Route, Link, Navigate, useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from './context/DietXAuthContext'
+import { postJson } from './lib/api.js'
+import { readDraft, writeDraft } from './lib/draft.js'
+import { AppShell } from './components/ui'
 import { Login, SignUp } from './components/auth/DietXAuthComponents'
 import StatsStep from './components/StatsStep'
 import LifestyleStep from './components/LifestyleStep'
@@ -10,157 +13,126 @@ import HealthStep from './components/HealthStep'
 import MealPlan from './pages/MealPlan'
 import SavedMealPlans from './pages/SavedMealPlans'
 import Dashboard from './pages/DietXDashboard'
+import Landing from './pages/Landing'
 
-const steps = ['Stats', 'Lifestyle', 'Foods', 'Diet', 'Health']
+const steps = [
+  { name: 'About you', desc: 'Age, height, weight and goals' },
+  { name: 'Your routine', desc: 'Activity, cooking time and meals per day' },
+  { name: 'Your taste', desc: 'Foods you love and foods to leave out' },
+  { name: 'Your diet', desc: 'Diet type and allergies' },
+  { name: 'Health and budget', desc: 'Conditions, budget and anything else' },
+]
 
 function OnboardingWizard() {
   const navigate = useNavigate()
-  const [currentStep, setCurrentStep] = useState(0)
-  const [formData, setFormData] = useState({})
-  const [mealPlan, setMealPlan] = useState(null)
-  const { savePreferences, saveMealPlan } = useAuth()
+  const { user, savePreferences, saveMealPlan } = useAuth()
+  // Kept for this browser tab, so a refresh or the browser's Back button loses nothing.
+  const [draft, setDraft] = useState(() => readDraft(user.id))
+  const [params, setParams] = useSearchParams()
 
-  const updateFormData = (data) => setFormData(prev => ({ ...prev, ...data }))
-  const next = async () => {
-    // Save preferences when completing the wizard
-    if (currentStep === steps.length - 1) {
-      try {
-        await savePreferences(formData)
-      } catch (err) {
-        console.error('Failed to save preferences:', err)
-      }
+  const formData = draft.answers
+  const update = (change) => setDraft(prev => {
+    const next = { ...prev, ...change(prev) }
+    writeDraft(user.id, next)
+    return next
+  })
+
+  // Step 1 is required, so a link to a later step with no answers starts at the beginning.
+  const requested = params.get('step')
+  const showPlan = requested === 'plan' && draft.plan
+  const stepNumber = Math.min(Math.max(Number(requested) || (requested === 'plan' ? 5 : 1), 1), steps.length)
+  const currentStep = formData.age ? stepNumber - 1 : 0
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [currentStep, showPlan])
+
+  const updateFormData = (data) => update(prev => ({ answers: { ...prev.answers, ...data } }))
+  const goTo = (step) => setParams({ step }, { replace: requested === String(step) })
+  const next = () => goTo(currentStep + 2)
+  const back = () => goTo(currentStep)
+
+  const generatePlan = async (profile) => {
+    // A failed save must not stop the user from getting their plan.
+    savePreferences(profile).catch(err => console.error('Failed to save preferences:', err))
+
+    const plan = await postJson('/api/generate-plan', { profile })
+    // Kept with the plan, including when it is saved, so that meal swaps respect it.
+    const dietary = {
+      allergies: profile.allergies ?? [],
+      dietType: profile.dietType ?? '',
+      dislikedFoods: profile.dislikedFoods ?? [],
+      conditions: profile.conditions ?? [],
     }
-    setCurrentStep(prev => prev + 1)
+    const fullPlan = { ...plan, dietary }
+    update(() => ({ plan: fullPlan }))
+    goTo('plan')
+    return fullPlan
   }
-  const back = () => setCurrentStep(prev => Math.max(prev - 1, 0))
 
-  if (mealPlan) {
+  if (showPlan) {
     return (
       <MealPlan
-        plan={mealPlan}
-        onBack={() => {
-          setMealPlan(null)
-          // Reset wizard to start
-          setCurrentStep(0)
-          setFormData({})
-        }}
+        plan={draft.plan}
+        backLabel="Edit my answers"
+        onBack={() => goTo(5)}
+        onChange={(plan) => update(() => ({ plan }))}
+        onRegeneratePlan={() => generatePlan(formData)}
         onSave={async (currentPlan) => {
           const planName = `Meal Plan - ${new Date().toLocaleDateString()}`
           await saveMealPlan(planName, currentPlan)
+          update(() => ({ plan: null }))
           navigate('/dashboard', { replace: true })
         }}
-        formData={formData}
       />
     )
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--cream)' }}>
-      {/* Hero Header */}
-      <div style={{
-        background: 'linear-gradient(135deg, #1a3a2a 0%, #2d6a4f 60%, #52b788 100%)',
-        padding: '48px 24px 80px',
-        position: 'relative',
-        overflow: 'hidden'
-      }}>
-        <div style={{
-          position: 'absolute', top: '-60px', right: '-60px',
-          width: '240px', height: '240px', borderRadius: '50%',
-          background: 'rgba(255,255,255,0.05)'
-        }} />
-        <div style={{
-          position: 'absolute', bottom: '-40px', left: '-40px',
-          width: '160px', height: '160px', borderRadius: '50%',
-          background: 'rgba(255,255,255,0.04)'
-        }} />
-
-        <div style={{ maxWidth: '600px', margin: '0 auto', textAlign: 'center', position: 'relative' }}>
-          <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: '8px',
-            background: 'rgba(255,255,255,0.12)', borderRadius: '100px',
-            padding: '6px 16px', marginBottom: '20px'
-          }}>
-            <span style={{ fontSize: '16px' }}>🌿</span>
-            <span style={{ color: 'rgba(255,255,255,0.9)', fontSize: '13px', fontWeight: '500' }}>
-              AI-Powered Nutrition
-            </span>
-          </div>
-          <h1 className="font-display" style={{
-            fontSize: 'clamp(36px, 6vw, 56px)',
-            fontWeight: '700', color: 'white',
-            lineHeight: '1.1', marginBottom: '12px'
-          }}>
-            ⚡ DietX
-          </h1>
-          <p style={{ color: 'rgba(255,255,255,0.75)', fontSize: '16px', lineHeight: '1.6' }}>
-            Your personalized meal plan, crafted around<br />what you love to eat
-          </p>
-        </div>
-      </div>
-
-      {/* Progress Bar */}
-      <div style={{ maxWidth: '600px', margin: '-32px auto 0', padding: '0 16px' }}>
-        <div className="card fade-up" style={{ padding: '20px 28px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0', marginBottom: '10px' }}>
+    <AppShell className="onboard">
+      <main className="wrap onboard-grid">
+        <aside className="onboard-side">
+          <h2 className="chapter-heading">Let&apos;s plan<br />your week</h2>
+          <ol className="steps-list">
             {steps.map((step, i) => (
-              <div key={step} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
-                  {i > 0 && (
-                    <div style={{
-                      flex: 1, height: '2px',
-                      background: i <= currentStep ? 'var(--green-light)' : '#e8ede9',
-                      transition: 'background 0.4s ease'
-                    }} />
-                  )}
-                  <div style={{
-                    width: '32px', height: '32px', borderRadius: '50%',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: '13px', fontWeight: '600',
-                    transition: 'all 0.3s ease',
-                    background: i < currentStep ? 'var(--green-light)' : i === currentStep ? 'var(--green-dark)' : '#e8ede9',
-                    color: i <= currentStep ? 'white' : 'var(--text-light)',
-                    flexShrink: 0
-                  }}>
-                    {i < currentStep ? '✓' : i + 1}
-                  </div>
-                  {i < steps.length - 1 && (
-                    <div style={{
-                      flex: 1, height: '2px',
-                      background: i < currentStep ? 'var(--green-light)' : '#e8ede9',
-                      transition: 'background 0.4s ease'
-                    }} />
-                  )}
-                </div>
-              </div>
+              <li key={step.name} className={`step-item ${i === currentStep ? 'is-active' : i < currentStep ? 'is-done' : ''}`} aria-current={i === currentStep ? 'step' : undefined}>
+                <span className="step-dot" aria-hidden="true" />
+                <span className="step-num">{i + 1}</span>
+                <div><div className="step-title">{step.name}</div><p className="step-desc">{step.desc}</p></div>
+              </li>
             ))}
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            {steps.map((step, i) => (
-              <div key={step} style={{
-                flex: 1, textAlign: 'center',
-                fontSize: '11px', fontWeight: i === currentStep ? '600' : '400',
-                color: i === currentStep ? 'var(--green-dark)' : 'var(--text-light)',
-                transition: 'all 0.3s ease'
-              }}>
-                {step}
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+          </ol>
+        </aside>
 
-      {/* Step Content */}
-      <div style={{ maxWidth: '600px', margin: '20px auto 40px', padding: '0 16px' }}>
-        <div className="fade-up">
+        <div className="onboard-bar">
+          <p>Step {currentStep + 1} of {steps.length}: {steps[currentStep].name}</p>
+          <div aria-hidden="true">{steps.map((step, i) => <i key={step.name} className={i <= currentStep ? 'is-done' : ''} />)}</div>
+        </div>
+
+        <div className="panel" key={currentStep}>
           {currentStep === 0 && <StatsStep data={formData} onUpdate={updateFormData} onNext={next} />}
           {currentStep === 1 && <LifestyleStep data={formData} onUpdate={updateFormData} onNext={next} onBack={back} />}
           {currentStep === 2 && <FoodsStep data={formData} onUpdate={updateFormData} onNext={next} onBack={back} />}
           {currentStep === 3 && <DietStep data={formData} onUpdate={updateFormData} onNext={next} onBack={back} />}
-          {currentStep === 4 && <HealthStep data={formData} onUpdate={updateFormData} onBack={back} setMealPlan={setMealPlan} />}
+          {currentStep === 4 && <HealthStep data={formData} onUpdate={updateFormData} onBack={back} onGenerate={generatePlan} />}
         </div>
-      </div>
-    </div>
+      </main>
+    </AppShell>
   )
+}
+
+function NotFound() {
+  return (
+    <main className="message">
+      <h1 className="title">We can&apos;t find that page</h1>
+      <p className="lead">The link may be old or mistyped.</p>
+      <Link to="/" className="btn-primary">Go to DietX</Link>
+    </main>
+  )
+}
+
+function Loading() {
+  return <p className="loading" role="status">Loading…</p>
 }
 
 // Protected route component
@@ -168,11 +140,7 @@ function ProtectedRoute({ children }) {
   const { user, loading } = useAuth()
   const location = useLocation()
 
-  if (loading) {
-    return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
-      <p>Loading...</p>
-    </div>
-  }
+  if (loading) return <Loading />
 
   if (!user) {
     return (
@@ -190,19 +158,17 @@ function ProtectedRoute({ children }) {
   return children
 }
 
-function RootRedirect() {
-  const { user, loading } = useAuth()
+function Home() {
+  const { user, loading, authError } = useAuth()
   const location = useLocation()
-  if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
-        <p>Loading...</p>
-      </div>
-    )
-  }
+
+  if (loading) return <Loading />
   if (user) return <Navigate to="/dashboard" replace />
-  // Keep the query and hash so /login can show why an OAuth sign-in failed.
-  return <Navigate to={{ pathname: '/login', search: location.search, hash: location.hash }} replace />
+  // Google sign-in returns here. If it failed, /login shows why, so keep the query and hash.
+  if (authError || /error/.test(location.search + location.hash)) {
+    return <Navigate to={{ pathname: '/login', search: location.search, hash: location.hash }} replace />
+  }
+  return <Landing />
 }
 
 export default function DietXApp() {
@@ -241,7 +207,8 @@ export default function DietXApp() {
       />
 
       {/* Default */}
-      <Route path="/" element={<RootRedirect />} />
+      <Route path="/" element={<Home />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   )
 }

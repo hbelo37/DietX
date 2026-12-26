@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, useEffect } from 'react'
 import { supabase } from '../lib/dietx-supabase'
+import { clearDraft } from '../lib/draft'
 
 const AuthContext = createContext()
 
@@ -8,19 +9,20 @@ function mapFormToPreferenceRow(userId, formData) {
     const x = Number(v)
     return Number.isFinite(x) ? x : fallback
   }
+  // Column names match the live table, which has no underscores in the multi-word ones.
   return {
     user_id: userId,
-    age: n(formData.age),
+    age: Math.round(n(formData.age)),
     gender: formData.gender ?? '',
-    height: n(formData.height),
+    height: Math.round(n(formData.height)),
     weight: n(formData.weight),
     goals: Array.isArray(formData.goals) ? formData.goals : [],
     activity: formData.activity ?? '',
-    cooking_time: formData.cookingTime ?? '',
-    meals_per_day: n(formData.mealsPerDay, 3),
-    loved_foods: Array.isArray(formData.lovedFoods) ? formData.lovedFoods : [],
-    disliked_foods: Array.isArray(formData.dislikedFoods) ? formData.dislikedFoods : [],
-    diet_type: formData.dietType ?? '',
+    cookingtime: formData.cookingTime ?? '',
+    mealsperday: n(formData.mealsPerDay, 3),
+    lovedfoods: Array.isArray(formData.lovedFoods) ? formData.lovedFoods : [],
+    dislikedfoods: Array.isArray(formData.dislikedFoods) ? formData.dislikedFoods : [],
+    diettype: formData.dietType ?? '',
     allergies: Array.isArray(formData.allergies) ? formData.allergies : [],
     conditions: Array.isArray(formData.conditions) ? formData.conditions : [],
     budget: formData.budget ?? '',
@@ -113,7 +115,10 @@ export function AuthProvider({ children }) {
       signUp: (email, password) => supabase.auth.signUp({ email, password }),
       signIn: (email, password) => supabase.auth.signInWithPassword({ email, password }),
       signInWithGoogle,
-      signOut: () => supabase.auth.signOut(),
+      signOut: () => {
+        clearDraft()
+        return supabase.auth.signOut()
+      },
       savePreferences,
       saveMealPlan,
       getSavedMealPlans,
