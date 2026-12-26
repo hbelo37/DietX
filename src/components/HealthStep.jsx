@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Groq from 'groq-sdk'
+import { GROQ_MODEL } from '../lib/groqModel.js'
 
 const healthConditions = [
   { id: 'Diabetes', emoji: '🩸' },
@@ -70,7 +71,8 @@ export default function HealthStep({ data, onUpdate, onBack, setMealPlan }) {
       `
 
       const response = await client.chat.completions.create({
-        model: 'llama-3.3-70b-versatile',
+        model: GROQ_MODEL,
+        reasoning_effort: 'low',
         messages: [
           {
             role: 'system',
@@ -92,7 +94,7 @@ GOAL-BASED NUTRITION RULES:
 - If multiple goals selected, balance the nutrition approach to serve all goals simultaneously
 
 RECIPE RULES - BE VERY SPECIFIC:
-- Description must be a clear step-by-step mini recipe of 3-4 sentences
+- Description must be a clear step-by-step mini recipe of 2-3 short sentences
 - Always mention exact cooking technique, time and temperature
 - Good example: "Heat 10g oil in pan over medium heat. Add 5g minced garlic, sauté 30 seconds. Add 150g chicken breast cubed, season with 3g cumin and 2g paprika, cook 8 minutes until golden. Serve over 120g cooked rice garnished with fresh coriander."
 - Bad example (never do this): "Cook chicken with spices and serve with rice"
@@ -104,8 +106,9 @@ STRICT MEASUREMENT RULES:
 - Grocery list must follow same rules
 
 IMPORTANT FOR JSON VALIDITY:
-- Keep descriptions to max 4 sentences to avoid response cutoff
-- Keep ingredient lists to max 7 items per meal
+- Keep descriptions to max 3 short sentences to avoid response cutoff
+- Keep ingredient lists to max 6 items per meal
+- Output compact JSON on a single line, with no indentation or line breaks
 - Return ONLY valid JSON, no extra text before or after
 
 Return ONLY valid JSON in this exact format:
@@ -123,7 +126,7 @@ Return ONLY valid JSON in this exact format:
         {
           "type": "BREAKFAST",
           "name": "Meal name",
-          "description": "Step by step cooking instructions here minimum 3 sentences",
+          "description": "Step by step cooking instructions here, 2-3 short sentences",
           "ingredients": [{"name": "ingredient", "amount": "150g"}],
           "calories": 400,
           "protein": 30,
@@ -141,8 +144,14 @@ Include breakfast, lunch, dinner and snacks based on meals per day. Strictly avo
           { role: 'user', content: `Generate a 7-day meal plan for: ${userProfile}` }
         ],
         temperature: 0.8,
-        max_tokens: 8000,
+        // Prompt + this must stay under 8,000: Groq's free-tier tokens-per-minute limit for this model
+        max_completion_tokens: 6500,
       })
+
+      if (response.choices[0].finish_reason === 'length') {
+        alert('The meal plan was too long and got cut off. Please try again, or choose fewer meals per day.')
+        return
+      }
 
       const content = response.choices[0].message.content
       console.log('Raw response:', content)
@@ -166,7 +175,13 @@ Include breakfast, lunch, dinner and snacks based on meals per day. Strictly avo
 
     } catch (err) {
       console.error('Error generating plan:', err)
-      alert('Error generating plan. Please check your Groq API key.')
+      if (err?.status === 401) {
+        alert('Error generating plan. Please check your Groq API key.')
+      } else if (err?.status === 429) {
+        alert('The AI service is busy or its usage limit was reached. Please wait a minute and try again.')
+      } else {
+        alert(`Error generating plan: ${err?.error?.error?.message || err?.message || 'Unknown error'}`)
+      }
     } finally {
       setLoading(false)
     }
