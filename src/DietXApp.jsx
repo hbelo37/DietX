@@ -192,6 +192,7 @@ function ProtectedRoute({ children }) {
 
 function RootRedirect() {
   const { user, loading } = useAuth()
+  const location = useLocation()
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
@@ -199,7 +200,9 @@ function RootRedirect() {
       </div>
     )
   }
-  return <Navigate to={user ? '/dashboard' : '/login'} replace />
+  if (user) return <Navigate to="/dashboard" replace />
+  // Keep the query and hash so /login can show why an OAuth sign-in failed.
+  return <Navigate to={{ pathname: '/login', search: location.search, hash: location.hash }} replace />
 }
 
 export default function DietXApp() {

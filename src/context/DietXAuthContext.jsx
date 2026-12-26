@@ -31,12 +31,24 @@ function mapFormToPreferenceRow(userId, formData) {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [authError, setAuthError] = useState('')
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null)
-      setLoading(false)
-    })
+    const restoreSession = async () => {
+      try {
+        // initialize() reads the OAuth result from the URL, and is the only call that reports why it failed.
+        const { error } = await supabase.auth.initialize()
+        if (error) setAuthError(error.message || 'Sign-in failed')
+        const { data: { session } } = await supabase.auth.getSession()
+        setUser(session?.user ?? null)
+      } catch (err) {
+        console.error('Failed to restore session:', err)
+        setAuthError(err.message || 'Sign-in failed')
+      } finally {
+        setLoading(false)
+      }
+    }
+    restoreSession()
 
     const {
       data: { subscription },
@@ -97,6 +109,7 @@ export function AuthProvider({ children }) {
     () => ({
       user,
       loading,
+      authError,
       signUp: (email, password) => supabase.auth.signUp({ email, password }),
       signIn: (email, password) => supabase.auth.signInWithPassword({ email, password }),
       signInWithGoogle,
@@ -105,7 +118,7 @@ export function AuthProvider({ children }) {
       saveMealPlan,
       getSavedMealPlans,
     }),
-    [user, loading, signInWithGoogle, savePreferences, saveMealPlan, getSavedMealPlans]
+    [user, loading, authError, signInWithGoogle, savePreferences, saveMealPlan, getSavedMealPlans]
   )
 
   return (

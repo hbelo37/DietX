@@ -71,7 +71,7 @@ const gradientBg = (
 )
 
 export function Login() {
-  const { user, signIn, signInWithGoogle } = useAuth()
+  const { user, loading, authError, signIn, signInWithGoogle } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState('')
@@ -81,7 +81,9 @@ export function Login() {
   const [googlePending, setGooglePending] = useState(false)
 
   useEffect(() => {
-    const fromUrl = oauthErrorFromUrl(location.search, location.hash)
+    // The URL may hold a sign-in token. Don't clear it until Supabase has read it.
+    if (loading) return
+    const fromUrl = oauthErrorFromUrl(location.search, location.hash) || authError
     if (fromUrl) {
       const friendly = /exchange external code/i.test(fromUrl)
         ? `${fromUrl} Usually this means Google OAuth is misconfigured (Supabase Dashboard → Authentication → Providers → Google, and Google Cloud redirect URI must include your Supabase project callback).`
@@ -91,7 +93,7 @@ export function Login() {
     if (location.search || location.hash) {
       navigate({ pathname: '/login', search: '', hash: '' }, { replace: true })
     }
-  }, [location.search, location.hash, navigate])
+  }, [loading, authError, location.search, location.hash, navigate])
 
   if (user) {
     return <Navigate to="/dashboard" replace />
