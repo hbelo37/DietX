@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react'
-import { PageHeader, StepActions, Toggle } from './ui'
+import { StepIntro, StepActions, Toggle } from './ui'
 
 const indianFoods = [
   'Paneer', 'Dal', 'Roti', 'Biryani', 'Rajma', 'Chole',
@@ -56,7 +56,7 @@ function TagInput({ id, tags, setTags, dislike }) {
 
   return (
     <div className="search">
-      <input id={id} type="text" className="field" placeholder="Search any food and press Enter" value={input} onChange={handleChange} onKeyDown={handleKeyDown} aria-busy={loading} autoComplete="off" />
+      <input id={id} type="text" className="field" placeholder="Type a food, press Enter" value={input} onChange={handleChange} onKeyDown={handleKeyDown} aria-busy={loading} autoComplete="off" />
 
       {results.length > 0 && (
         <div className="results">
@@ -67,7 +67,7 @@ function TagInput({ id, tags, setTags, dislike }) {
       )}
 
       {tags.length > 0 && (
-        <div className="pill-set tags">
+        <div className="tags">
           {tags.map(tag => (
             <span key={tag} className={`tag ${dislike ? 'is-dislike' : ''}`}>
               {tag}
@@ -103,7 +103,7 @@ export default function FoodsStep({ data, onUpdate, onNext, onBack }) {
 
   return (
     <>
-      <PageHeader title="Foods you love and hate">Search any food or pick from the quick suggestions below.</PageHeader>
+      <StepIntro title="Foods you love, and ones you don't">Search any food or pick from the quick suggestions below.</StepIntro>
 
       <section className="group">
         <label className="field-label" htmlFor="loved">Foods you love</label>
@@ -117,14 +117,14 @@ export default function FoodsStep({ data, onUpdate, onNext, onBack }) {
 
       <section className="group">
         <h2 className="group-title">Quick add to loved foods</h2>
-        <div className="pill-set tabs">
+        <div className="tabs">
           {['indian', 'western'].map(tab => (
-            <button type="button" key={tab} className="swap-btn" aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)}>
+            <button type="button" key={tab} aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)}>
               {tab === 'indian' ? 'Indian' : 'Western'}
             </button>
           ))}
         </div>
-        <div className="pill-set">
+        <div className="pills">
           {displayFoods.map(food => (
             <Toggle key={food} selected={lovedFoods.includes(food)} onClick={() => toggleLoved(food)}>{food}</Toggle>
           ))}

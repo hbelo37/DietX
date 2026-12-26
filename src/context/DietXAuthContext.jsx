@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, useEffect } from 'react'
 import { supabase } from '../lib/dietx-supabase'
+import { clearDraft } from '../lib/draft'
 
 const AuthContext = createContext()
 
@@ -114,7 +115,10 @@ export function AuthProvider({ children }) {
       signUp: (email, password) => supabase.auth.signUp({ email, password }),
       signIn: (email, password) => supabase.auth.signInWithPassword({ email, password }),
       signInWithGoogle,
-      signOut: () => supabase.auth.signOut(),
+      signOut: () => {
+        clearDraft()
+        return supabase.auth.signOut()
+      },
       savePreferences,
       saveMealPlan,
       getSavedMealPlans,

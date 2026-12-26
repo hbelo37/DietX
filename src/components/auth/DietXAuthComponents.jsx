@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/DietXAuthContext'
-import { Notice, PageHeader, TopBar } from '../ui'
+import { Notice } from '../ui'
+import dal from '../../assets/photos/dal.webp'
 
 function GoogleLogo() {
   return (
@@ -38,36 +39,40 @@ function oauthErrorFromUrl(search, hash) {
 function AuthScreen({ title, intro, form, footer }) {
   const { email, setEmail, password, setPassword, error, info, pending, googlePending, onSubmit, onGoogle } = form
   return (
-    <div className="screen screen-auth">
-      <TopBar backTo="/" />
-      <main className="content">
-        <PageHeader title={title}>{intro}</PageHeader>
+    <div className="auth">
+      <div className="auth-side">
+        <header className="site-header"><Link to="/" className="wordmark" aria-label="DietX home">DietX</Link></header>
+        <main className="auth-form">
+          <h1 className="title">{title}</h1>
+          <p className="lead">{intro}</p>
 
-        <button type="button" className="google-btn" disabled={googlePending || pending} onClick={onGoogle}>
-          <GoogleLogo />
-          {googlePending ? 'Redirecting to Google…' : 'Continue with Google'}
-        </button>
-
-        <div className="divider">or with email</div>
-
-        <form className="form" onSubmit={onSubmit}>
-          <div>
-            <label className="field-label" htmlFor="email">Email</label>
-            <input id="email" className="field" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
-          </div>
-          <div>
-            <label className="field-label" htmlFor="password">Password</label>
-            <input id="password" className="field" type="password" autoComplete={form.passwordAutoComplete} minLength={form.passwordMinLength} value={password} onChange={e => setPassword(e.target.value)} required />
-          </div>
-          <Notice>{error}</Notice>
-          <Notice type="ok">{info}</Notice>
-          <button type="submit" className="pill-btn pill-primary" disabled={pending}>
-            {pending ? form.pendingLabel : form.submitLabel}
+          <button type="button" className="btn-outline google-btn" disabled={googlePending || pending} onClick={onGoogle}>
+            <GoogleLogo />
+            {googlePending ? 'Redirecting to Google…' : 'Continue with Google'}
           </button>
-        </form>
 
-        <p className="foot">{footer}</p>
-      </main>
+          <div className="divider">or with email</div>
+
+          <form onSubmit={onSubmit}>
+            <div>
+              <label className="field-label" htmlFor="email">Email</label>
+              <input id="email" className="field" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="password">Password</label>
+              <input id="password" className="field" type="password" autoComplete={form.passwordAutoComplete} minLength={form.passwordMinLength} value={password} onChange={e => setPassword(e.target.value)} required />
+            </div>
+            <Notice>{error}</Notice>
+            <Notice type="ok">{info}</Notice>
+            <button type="submit" className="btn-primary" disabled={pending}>
+              {pending ? form.pendingLabel : form.submitLabel}
+            </button>
+          </form>
+
+          <p className="auth-foot">{footer}</p>
+        </main>
+      </div>
+      <div className="auth-photo"><img src={dal} alt="" /></div>
     </div>
   )
 }

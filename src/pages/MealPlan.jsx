@@ -2,8 +2,8 @@ import { useState } from 'react'
 import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
 import { regenerateMeal } from '../lib/regenerateMeal'
-import { dayTotals } from '../lib/nutrition'
-import { Icon, MacroChips, PageHeader, Sheet, Toggle, TopBar } from '../components/ui'
+import { cleanPlan, dayTotals } from '../lib/nutrition'
+import { AppShell, Icon, Macros, Sheet, Toggle } from '../components/ui'
 
 const mealType = (type) => String(type ?? '').charAt(0).toUpperCase() + String(type ?? '').slice(1).toLowerCase()
 
@@ -14,15 +14,15 @@ function SwapSheet({ meal, onSubmit, onClose }) {
 
   return (
     <Sheet title="Swap this meal?" onClose={onClose}>
-      <p className="group-note">Tell us why {meal.name} isn&apos;t right for you.</p>
-      <div className="pill-set">
+      <p className="small">Tell us why {meal.name} isn&apos;t right for you.</p>
+      <div className="pills">
         {reasons.map(r => <Toggle key={r} selected={reason === r} onClick={() => setReason(r)}>{r}</Toggle>)}
       </div>
       <label className="field-label" htmlFor="reason">Or describe it in your own words</label>
       <textarea id="reason" className="field" rows={2} value={reasons.includes(reason) ? '' : reason} onChange={e => setReason(e.target.value)} />
-      <div className="actions-row">
-        <button type="button" className="pill-btn pill-muted" onClick={onClose}>Cancel</button>
-        <button type="button" className="pill-btn pill-primary" disabled={!reason.trim()} onClick={() => onSubmit(reason)}>Swap meal</button>
+      <div className="row">
+        <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn-primary" disabled={!reason.trim()} onClick={() => onSubmit(reason)}>Swap meal</button>
       </div>
     </Sheet>
   )
@@ -38,12 +38,12 @@ function AllergySheet({ onSubmit, onClose }) {
   return (
     <Sheet title="Any allergies?" onClose={onClose}>
       <form onSubmit={submit}>
-        <p className="group-note">This plan was saved without your allergies. We need them before we suggest a new meal.</p>
+        <p className="small">This plan was saved without your allergies. We need them before we suggest a new meal.</p>
         <label className="field-label" htmlFor="allergies">List them separated by commas, or type &quot;none&quot;</label>
         <input id="allergies" className="field" value={answer} onChange={e => setAnswer(e.target.value)} />
-        <div className="actions-row">
-          <button type="button" className="pill-btn pill-muted" onClick={onClose}>Cancel</button>
-          <button type="submit" className="pill-btn pill-primary" disabled={!answer.trim()}>Continue</button>
+        <div className="row">
+          <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn-primary" disabled={!answer.trim()}>Continue</button>
         </div>
       </form>
     </Sheet>
@@ -52,94 +52,50 @@ function AllergySheet({ onSubmit, onClose }) {
 
 function MealCard({ meal, onSwap, isSwapping, disabled }) {
   return (
-    <article className={`meal-card ${isSwapping ? 'is-busy' : ''}`} aria-busy={isSwapping}>
-      <div className="meal-top">
-        <div>
-          <div className="meal-type-time">{mealType(meal.type)} · {meal.prepTime} min</div>
-          <h3 className="meal-name">{meal.name}</h3>
-        </div>
-        <button type="button" className="swap-btn" onClick={onSwap} disabled={disabled} aria-label={`Swap ${meal.name}`}>
-          <Icon name="swap" small />
-          <span>{isSwapping ? 'Swapping…' : 'Swap'}</span>
-        </button>
+    <article className={`card meal ${isSwapping ? 'is-busy' : ''}`} aria-busy={isSwapping}>
+      <div className="meal-head">
+        <span className="meal-type">{meal.type}</span>
+        {meal.prepTime && <span className="macro-tag">{Number.parseInt(meal.prepTime, 10) || meal.prepTime} min</span>}
       </div>
-      <MacroChips {...meal} />
-      <p className="meal-instructions">{meal.description}</p>
-      {meal.ingredients?.length > 0 && (
-        <div className="ingredients-list">
-          {meal.ingredients.map((ing, i) => <span key={i} className="ing-pill">{ing.name} {ing.amount}</span>)}
-        </div>
+      <h3>{meal.name}</h3>
+      <Macros {...meal} />
+      <p className="steps">{meal.description}</p>
+      {meal.ingredients.length > 0 && (
+        <ul className="ingredients" aria-label="Ingredients">
+          {meal.ingredients.map((ing, i) => <li key={i}><span>{ing.name}</span><span>{ing.amount}</span></li>)}
+        </ul>
       )}
+      <button type="button" className="btn-swap" onClick={onSwap} disabled={disabled} aria-label={`Swap ${meal.name}`}>{isSwapping ? 'Swapping…' : 'Swap meal'}</button>
     </article>
   )
 }
 
-function DayBlock({ day, index, onSwap, swappingMeal, disabled }) {
-  const [open, setOpen] = useState(index === 0)
-  const totals = dayTotals(day)
-  const panelId = `day-panel-${index}`
-
-  return (
-    <div className="day-block">
-      <button type="button" className="day-trigger" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
-        <span className="day-trigger-left">
-          <span className="day-name">{day.day}</span>
-          <span className="day-kcal-preview">{totals.calories} kcal</span>
-        </span>
-        <Icon name="down" className="chevron" />
-      </button>
-      <div className={`day-panel ${open ? 'is-open' : ''}`} id={panelId}>
-        <MacroChips {...totals} label={`${day.day} nutrition totals`} />
-        {day.whyThisWorks && (
-          <div className="why-box">
-            <div className="why-label">Why this works for you</div>
-            <p className="why-text">{day.whyThisWorks}</p>
-          </div>
-        )}
-        <div className="meal-list">
-          {day.meals?.map((meal, i) => (
-            <MealCard key={i} meal={meal} disabled={disabled} onSwap={() => onSwap(day.day, meal)} isSwapping={swappingMeal === `${day.day}-${meal.name}`} />
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 function GroceryList({ items }) {
-  const [open, setOpen] = useState(false)
-
+  // Open beside the days on a wide screen, closed above them on a phone
+  const [open, setOpen] = useState(() => window.matchMedia('(min-width: 1101px)').matches)
   return (
-    <section className="grocery-section" aria-label="Weekly grocery list">
-      <button type="button" className="grocery-toggle" aria-expanded={open} aria-controls="groceryPanel" onClick={() => setOpen(!open)}>
-        <span className="grocery-toggle-left">
-          <Icon name="bag" />
-          <span>
-            <span className="grocery-title" style={{ display: 'block' }}>Weekly Grocery List</span>
-            <span className="grocery-meta" style={{ display: 'block' }}>{items.length} items for the week</span>
-          </span>
-        </span>
-        <Icon name="down" className="chevron" />
-      </button>
-      <div className={`grocery-panel ${open ? 'is-open' : ''}`} id="groceryPanel">
-        <ul className="grocery-list">
+    <aside className="card grocery" aria-label="Weekly grocery list">
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary>
+          <span><h2 className="heading">Grocery list</h2><span className="small">{items.length} items for the week</span></span>
+          <Icon name="down" />
+        </summary>
+        <ul>
           {items.map((item, i) => (
-            <li key={i} className="grocery-item">
-              <label className="grocery-check-label">
-                <input type="checkbox" className="grocery-check" />
-                <span>{typeof item === 'object' ? item.item : item}</span>
-              </label>
+            <li key={i}>
+              <label><input type="checkbox" /><span>{item.item}</span></label>
               {item.amount && <span className="grocery-qty">{item.amount}</span>}
             </li>
           ))}
         </ul>
-      </div>
-    </section>
+      </details>
+    </aside>
   )
 }
 
-export default function MealPlan({ plan: initialPlan, onBack, onSave, onRegeneratePlan }) {
-  const [plan, setPlan] = useState(initialPlan)
+export default function MealPlan({ plan: initialPlan, onBack, backLabel = 'Saved plans', onSave, onChange, onRegeneratePlan }) {
+  const [plan, setPlan] = useState(() => cleanPlan(initialPlan))
+  const [dayIndex, setDayIndex] = useState(0)
   const [version, setVersion] = useState(0)
   const [swap, setSwap] = useState(null)
   const [regeneratingMeal, setRegeneratingMeal] = useState(null)
@@ -173,14 +129,17 @@ export default function MealPlan({ plan: initialPlan, onBack, onSave, onRegenera
     try {
       const newMeal = await regenerateMeal(meal, reason, dietary)
 
-      setPlan(prev => ({
-        ...prev,
-        days: prev.days.map(day =>
+      const nextPlan = cleanPlan({
+        ...plan,
+        dietary,
+        days: plan.days.map(day =>
           day.day === dayName
             ? { ...day, meals: day.meals.map(m => m.name === meal.name ? newMeal : m) }
             : day
         )
-      }))
+      })
+      setPlan(nextPlan)
+      onChange?.(nextPlan)
 
       showToast(`Swapped to ${newMeal.name}`)
     } catch (err) {
@@ -196,7 +155,8 @@ export default function MealPlan({ plan: initialPlan, onBack, onSave, onRegenera
     if (!onRegeneratePlan) { onBack(); return }
     setRegeneratingPlan(true)
     try {
-      setPlan(await onRegeneratePlan())
+      setPlan(cleanPlan(await onRegeneratePlan()))
+      setDayIndex(0)
       setVersion(v => v + 1)
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (err) {
@@ -225,27 +185,27 @@ export default function MealPlan({ plan: initialPlan, onBack, onSave, onRegenera
       // Plan text comes from the AI and from saved data, so it must not be read as HTML.
       const esc = (value) => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
       const chip = (text, bg, ink) => `<span style="display:inline-block;background:${bg};color:${ink};padding:5px 10px;border-radius:15px;font-size:12px;margin:0 6px 6px 0;">${esc(text)}</span>`
-      const macros = (m) => chip(`P ${m.protein}g`, '#e3efdc', '#4f6844') + chip(`C ${m.carbs}g`, '#e9e2f4', '#64548a') + chip(`F ${m.fat}g`, '#faeadf', '#8a5f46') + chip(`${m.calories} kcal`, '#111111', '#ffffff')
-      const serif = "font-family:Tinos,Georgia,serif;font-weight:400;"
+      const macros = (m) => chip(`P ${m.protein}g`, '#eaf7fa', '#2f7180') + chip(`C ${m.carbs}g`, '#f0f7e6', '#54682f') + chip(`F ${m.fat}g`, '#fbf7e4', '#7d6626') + chip(`${m.calories} kcal`, '#111111', '#ffffff')
+      const serif = "font-family:Lora,Georgia,serif;font-weight:400;"
 
       const printDiv = document.createElement('div')
-      printDiv.style.cssText = 'position:fixed;top:0;left:0;width:800px;background:#ffffff;color:#1e1e1b;padding:40px;z-index:9999;font-family:Arimo,Arial,sans-serif;line-height:1.45;'
+      printDiv.style.cssText = 'position:fixed;top:0;left:0;width:800px;background:#ffffff;color:#1e1e1b;padding:40px;z-index:9999;font-family:Inter,Arial,sans-serif;line-height:1.45;'
       printDiv.innerHTML = `
-        <div style="font-size:20px;font-weight:700;letter-spacing:-1px;margin-bottom:20px;">DietX</div>
+        <div style="font-size:20px;font-weight:900;letter-spacing:-1px;margin-bottom:20px;">DietX</div>
         <h1 style="${serif}font-size:44px;line-height:1.04;letter-spacing:-1.4px;margin-bottom:12px;">Your 7-Day Meal Plan</h1>
         <p style="font-size:14px;color:#666666;margin-bottom:28px;">${esc(plan.summary)}</p>
         ${(plan.days ?? []).map(day => `
           <div style="border-top:1px solid #dddddd;padding:20px 0 8px;">
             <h2 style="${serif}font-size:28px;margin-bottom:10px;">${esc(day.day)}</h2>
             <div>${macros(dayTotals(day))}</div>
-            ${day.whyThisWorks ? `<p style="background:#f7f6f5;border-radius:14px;padding:12px 14px;font-size:13px;color:#666666;margin:8px 0 14px;">${esc(day.whyThisWorks)}</p>` : ''}
+            ${day.whyThisWorks ? `<p style="background:#fffde7;border-radius:14px;padding:12px 14px;font-size:13px;color:#666666;margin:8px 0 14px;">${esc(day.whyThisWorks)}</p>` : ''}
             ${(day.meals ?? []).map(meal => `
               <div style="border:1px solid #eeeeee;border-radius:18px;padding:15px;margin-bottom:12px;">
                 <div style="font-size:12px;color:#777777;">${esc(mealType(meal.type))} · ${esc(meal.prepTime)} min</div>
                 <h3 style="${serif}font-size:20px;margin:3px 0 8px;">${esc(meal.name)}</h3>
                 <div>${macros(meal)}</div>
                 <p style="font-size:13px;color:#666666;margin:4px 0 10px;">${esc(meal.description)}</p>
-                <div>${(meal.ingredients ?? []).map(ing => chip(`${ing.name} ${ing.amount}`, '#e9e9e9', '#222222')).join('')}</div>
+                <div>${(meal.ingredients ?? []).map(ing => chip(`${ing.name} ${ing.amount ?? ''}`, '#f3f8fa', '#161616')).join('')}</div>
               </div>
             `).join('')}
           </div>
@@ -253,7 +213,7 @@ export default function MealPlan({ plan: initialPlan, onBack, onSave, onRegenera
         ${plan.groceryList?.length > 0 ? `
           <div style="border-top:1px solid #dddddd;padding:20px 0;">
             <h2 style="${serif}font-size:28px;margin-bottom:12px;">Weekly Grocery List</h2>
-            <div>${plan.groceryList.map(item => chip(typeof item === 'object' ? `${item.item} ${item.amount}` : item, '#e9e9e9', '#222222')).join('')}</div>
+            <div>${plan.groceryList.map(item => chip(`${item.item} ${item.amount ?? ''}`, '#f3f8fa', '#161616')).join('')}</div>
           </div>
         ` : ''}
       `
@@ -287,38 +247,51 @@ export default function MealPlan({ plan: initialPlan, onBack, onSave, onRegenera
 
   const busy = regeneratingPlan || saving || regeneratingMeal !== null
 
+  const day = plan.days[dayIndex]
+
   return (
-    <div className="screen screen-plan">
-      <TopBar onBack={onBack} />
-      <main className="content">
-        <PageHeader title="Your 7-Day Meal Plan">{plan.summary}</PageHeader>
-
-        {/* The keys reset ticks and open days when a whole new plan arrives */}
-        {plan.groceryList?.length > 0 && <GroceryList key={`groceries-${version}`} items={plan.groceryList} />}
-        <section key={`days-${version}`} className="days-section" aria-label="Seven day meal plan">
-          {plan.days?.map((day, i) => (
-            <DayBlock key={i} day={day} index={i} onSwap={(dayName, meal) => setSwap({ day: dayName, meal })} swappingMeal={regeneratingMeal} disabled={busy} />
-          ))}
-        </section>
-
-        <section className="actions-section" aria-label="Plan actions">
-          {typeof onSave === 'function' && (
-            <button type="button" className="pill-btn pill-primary" onClick={handleSave} disabled={busy}>
-              <Icon name="save" small />
-              <span>{saving ? 'Saving…' : 'Save plan'}</span>
-            </button>
-          )}
-          <div className="actions-row">
-            <button type="button" className="pill-btn pill-outline" onClick={exportPDF} disabled={busy}>
-              <Icon name="download" small />
-              <span>Export PDF</span>
-            </button>
-            <button type="button" className="pill-btn pill-muted" onClick={handleRegeneratePlan} disabled={busy}>
-              <Icon name="refresh" small />
-              <span>{regeneratingPlan ? 'Regenerating…' : 'Regenerate Plan'}</span>
-            </button>
+    <AppShell>
+      <main>
+        <section className="plan-top">
+          <div className="wrap">
+            <button type="button" className="back" onClick={onBack}><Icon name="back" />{backLabel}</button>
+            <h1 className="title">Your 7-Day Meal Plan</h1>
+            <p className="lead">{plan.summary}</p>
+            <div className="row plan-actions">
+              {typeof onSave === 'function' && (
+                <button type="button" className="btn-primary" onClick={handleSave} disabled={busy}><Icon name="save" small />{saving ? 'Saving…' : 'Save plan'}</button>
+              )}
+              <button type="button" className="btn-outline" onClick={exportPDF} disabled={busy}><Icon name="download" small />Export PDF</button>
+              <button type="button" className="btn-outline" onClick={handleRegeneratePlan} disabled={busy}><Icon name="refresh" small />{regeneratingPlan ? 'Regenerating…' : 'Regenerate Plan'}</button>
+            </div>
           </div>
         </section>
+
+        {day ? (
+          <>
+            <nav className="plan-days" aria-label="Days">
+              <div className="wrap">
+                {plan.days.map((d, i) => <Toggle key={i} selected={i === dayIndex} onClick={() => setDayIndex(i)}>{d.day}</Toggle>)}
+              </div>
+            </nav>
+            <div className="wrap plan-body">
+              <section aria-label={day.day}>
+                <div className="day-head">
+                  <h2 className="title">{day.day}</h2>
+                  <Macros {...dayTotals(day)} large label={`${day.day} totals`} />
+                </div>
+                {day.whyThisWorks && <div className="why"><b>Why this works for you</b><p>{day.whyThisWorks}</p></div>}
+                <div className="meals" style={{ marginTop: day.whyThisWorks ? 0 : 26 }}>
+                  {day.meals.map((meal, i) => (
+                    <MealCard key={i} meal={meal} disabled={busy} onSwap={() => setSwap({ day: day.day, meal })} isSwapping={regeneratingMeal === `${day.day}-${meal.name}`} />
+                  ))}
+                </div>
+              </section>
+              {/* The key resets the ticks when a whole new plan arrives */}
+              {plan.groceryList.length > 0 && <GroceryList key={version} items={plan.groceryList} />}
+            </div>
+          </>
+        ) : <p className="loading">This plan has no meals in it.</p>}
       </main>
 
       {swap && !swap.needsAllergies && (
@@ -327,6 +300,6 @@ export default function MealPlan({ plan: initialPlan, onBack, onSave, onRegenera
       {swap?.needsAllergies && <AllergySheet onClose={() => setSwap(null)} onSubmit={handleAllergies} />}
 
       <div className={`toast ${toast ? 'is-visible' : ''}`} role={toast?.type === 'error' ? 'alert' : 'status'}>{toast?.msg}</div>
-    </div>
+    </AppShell>
   )
 }

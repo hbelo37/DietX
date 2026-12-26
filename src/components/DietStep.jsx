@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Choice, PageHeader, StepActions, Toggle } from './ui'
+import { Choice, StepIntro, StepActions, Toggle } from './ui'
 
 const dietTypes = [
   { id: 'none', label: 'No restrictions', desc: 'I eat everything' },
@@ -48,11 +48,11 @@ export default function DietStep({ data, onUpdate, onNext, onBack }) {
 
   return (
     <>
-      <PageHeader title="Dietary restrictions">Any dietary preferences or allergies we should know about?</PageHeader>
+      <StepIntro title="Dietary restrictions">Any dietary preferences or allergies we should know about?</StepIntro>
 
       <section className="group">
         <h2 className="group-title">Diet type</h2>
-        <div className="choice-grid">
+        <div className="choices">
           {dietTypes.map(d => (
             <Choice key={d.id} selected={dietType === d.id} onClick={() => setDietType(d.id)} label={d.label} desc={d.desc} />
           ))}
@@ -61,8 +61,8 @@ export default function DietStep({ data, onUpdate, onNext, onBack }) {
 
       <section className="group">
         <h2 className="group-title">Allergies and intolerances</h2>
-        <p className="group-note">Tap all that apply. We&apos;ll strictly avoid these.</p>
-        <div className="pill-set">
+        <p className="small">Tap all that apply. We&apos;ll strictly avoid these.</p>
+        <div className="pills">
           {allergies.map(a => (
             <Toggle key={a.id} selected={selectedAllergies.includes(a.id)} onClick={() => toggleAllergy(a.id)}>{a.id}</Toggle>
           ))}

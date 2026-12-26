@@ -1,5 +1,8 @@
 import { useState } from 'react'
-import { Choice, PageHeader, StepActions, Toggle } from './ui'
+import circleDal from '../assets/photos/circle-dal.webp'
+import circleBowl from '../assets/photos/circle-bowl.webp'
+import circleCream from '../assets/photos/circle-cream.webp'
+import { Choice, StepIntro, StepActions, Toggle } from './ui'
 
 const healthConditions = [
   { id: 'Diabetes' },
@@ -54,14 +57,24 @@ export default function HealthStep({ data, onUpdate, onBack, onGenerate }) {
     }
   }
 
+  if (loading) {
+    return (
+      <div className="writing" role="status">
+        <div className="circles">{[circleDal, circleBowl, circleCream].map(src => <img key={src} src={src} alt="" />)}</div>
+        <h1 className="title">Writing your 7-day plan</h1>
+        <p className="lead">This takes about 10-15 seconds. Please keep this page open.</p>
+      </div>
+    )
+  }
+
   return (
     <>
-      <PageHeader title="Almost done">Last details to fit the plan to your health and budget.</PageHeader>
+      <StepIntro title="Almost done">Last details to fit the plan to your health and budget.</StepIntro>
 
       <section className="group">
         <h2 className="group-title">Health conditions</h2>
-        <p className="group-note">We&apos;ll take these into account in your plan.</p>
-        <div className="pill-set">
+        <p className="small">We&apos;ll take these into account in your plan.</p>
+        <div className="pills">
           {healthConditions.map(c => (
             <Toggle key={c.id} selected={conditions.includes(c.id)} onClick={() => toggleCondition(c.id)}>{c.id}</Toggle>
           ))}
@@ -70,7 +83,7 @@ export default function HealthStep({ data, onUpdate, onBack, onGenerate }) {
 
       <section className="group">
         <h2 className="group-title">Weekly grocery budget</h2>
-        <div className="stack">
+        <div className="choices choices-3">
           {budgets.map(b => (
             <Choice key={b.id} selected={budget === b.id} onClick={() => setBudget(b.id)} label={b.label} desc={b.desc} />
           ))}
@@ -82,14 +95,7 @@ export default function HealthStep({ data, onUpdate, onBack, onGenerate }) {
         <textarea id="notes" className="field" rows={3} placeholder="E.g. I'm training for a marathon, I meal prep on Sundays, I prefer Indian cuisine" value={notes} onChange={e => setNotes(e.target.value)} />
       </section>
 
-      {loading && (
-        <div className="why-box" role="status">
-          <div className="why-label">Writing your 7-day plan</div>
-          <p className="why-text">This takes about 10-15 seconds.</p>
-        </div>
-      )}
-
-      <StepActions onBack={handleBack} onNext={handleGenerate} disabled={loading} nextLabel={loading ? 'Generating…' : 'Generate My Plan'} error={error} />
+      <StepActions onBack={handleBack} onNext={handleGenerate} nextLabel="Generate My Plan" error={error} />
     </>
   )
 }

@@ -1,452 +1,282 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Icon, MacroChips } from '../components/ui'
-import './Landing.css'
+import dal from '../assets/photos/dal.webp'
+import fork from '../assets/photos/fork.webp'
+import hands from '../assets/photos/hands.webp'
+import dalSpoon from '../assets/photos/dal-spoon.webp'
+import thumbDal from '../assets/photos/thumb-dal.webp'
+import thumbGreens from '../assets/photos/thumb-greens.webp'
+import thumbGrain from '../assets/photos/thumb-grain.webp'
+import thumbBeet from '../assets/photos/thumb-beet.webp'
+import thumbYoghurt from '../assets/photos/thumb-yoghurt.webp'
+import greens from '../assets/photos/greens.webp'
+import raita from '../assets/photos/raita.webp'
+import peas from '../assets/photos/peas.webp'
+import spinachDal from '../assets/photos/spinach-dal.webp'
+import masala from '../assets/photos/masala.webp'
+import kitchen from '../assets/photos/kitchen.webp'
+import circleDal from '../assets/photos/circle-dal.webp'
+import circleBowl from '../assets/photos/circle-bowl.webp'
+import circleCream from '../assets/photos/circle-cream.webp'
 
-// Sample meals for the preview. Real plans are written by the AI.
-const SAMPLES = {
-  indian: {
-    meals: [
-      {
-        type: 'Breakfast',
-        time: '15 min',
-        name: 'Moong Dal Chilla with Paneer Stuffing',
-        p: 26, c: 32, f: 9, cal: 313,
-        instructions: 'Blend soaked moong dal with ginger and green chilli, spread thin on a hot tawa, and fold with spiced crumbled paneer.',
-        ingredients: ['Yellow moong dal 60g', 'Low-fat paneer 60g', 'Onion 35g', 'Ghee 5g'],
-        alt: {
-          type: 'Breakfast',
-          time: '12 min',
-          name: 'Besan Chilla with Hung Curd',
-          p: 24, c: 28, f: 11, cal: 307,
-          instructions: 'Whisk besan with chopped onion, ajwain, and turmeric; cook crisp on a lightly greased tawa and serve with spiced hung curd.',
-          ingredients: ['Besan 60g', 'Hung curd 100g', 'Onion 40g', 'Ghee 5g']
-        }
-      },
-      {
-        type: 'Lunch',
-        time: '20 min',
-        name: 'Palak Dal with Jeera Rice',
-        p: 28, c: 58, f: 10, cal: 434,
-        instructions: 'Simmer toor dal with chopped palak and a light garlic-jeera tadka; serve over steamed basmati rice with a side of curd.',
-        ingredients: ['Toor dal 60g', 'Spinach 100g', 'Basmati rice 65g', 'Curd 100g'],
-        alt: {
-          type: 'Lunch',
-          time: '20 min',
-          name: 'Soya Pulao with Cucumber Raita',
-          p: 36, c: 54, f: 10, cal: 450,
-          instructions: 'Pressure-cook soaked soya chunks and basmati rice with jeera and garam masala; serve alongside chilled cucumber raita.',
-          ingredients: ['Soya chunks 55g', 'Basmati rice 65g', 'Curd 120g', 'Cucumber 80g']
-        }
-      }
-    ]
-  },
-  western: {
-    meals: [
-      {
-        type: 'Breakfast',
-        time: '8 min',
-        name: 'Greek Yogurt, Berry & Oat Bowl',
-        p: 24, c: 42, f: 8, cal: 336,
-        instructions: 'Layer thick Greek yogurt with rolled oats, mixed berries, and a light drizzle of honey.',
-        ingredients: ['Greek yogurt 180g', 'Rolled oats 40g', 'Mixed berries 80g', 'Honey 10g'],
-        alt: {
-          type: 'Breakfast',
-          time: '10 min',
-          name: 'Scrambled Eggs on Sourdough Toast',
-          p: 23, c: 28, f: 13, cal: 321,
-          instructions: 'Soft-scramble three eggs with chives and black pepper; serve over toasted sourdough with halved cherry tomatoes.',
-          ingredients: ['Eggs 150g', 'Sourdough bread 55g', 'Cherry tomatoes 70g', 'Olive oil 5g']
-        }
-      },
-      {
-        type: 'Lunch',
-        time: '20 min',
-        name: 'Lemon Herb Chicken & Quinoa Salad',
-        p: 42, c: 44, f: 12, cal: 452,
-        instructions: 'Pan-sear lemon-marinated chicken breast and toss with cooked quinoa, cucumber, and baby spinach.',
-        ingredients: ['Chicken breast 160g', 'Quinoa 60g', 'Cucumber 90g', 'Olive oil 8g'],
-        alt: {
-          type: 'Lunch',
-          time: '15 min',
-          name: 'Turkey & Avocado Whole-Grain Wrap',
-          p: 34, c: 42, f: 14, cal: 430,
-          instructions: 'Layer sliced roast turkey, mashed avocado, spinach, and mustard inside a warm whole-grain tortilla.',
-          ingredients: ['Roast turkey 130g', 'Whole-grain wrap 65g', 'Avocado 55g', 'Spinach 40g']
-        }
-      }
-    ]
-  }
+const lunch = { type: 'LUNCH', time: '35 MIN', tag: 'cal', name: 'Chana Masala & Jeera Rice', calories: 530, protein: 20, carbs: 74, fat: 17 }
+const dinners = [
+  { type: 'DINNER', time: '30 MIN', tag: 'pro', name: 'Veg Pulao', calories: 670, protein: 18, carbs: 90, fat: 26 },
+  { type: 'DINNER', time: '25 MIN', tag: 'pro', name: 'Paneer Bhurji & 2 Rotis', calories: 560, protein: 29, carbs: 48, fat: 28 },
+]
+
+const steps = [
+  ['Tell us about you', 'Age, height, weight and your goals.'],
+  ['Share your routine', 'How active you are, how long you can cook, and how many meals you eat.'],
+  ['Set your taste', 'Foods you love, and foods to leave out.'],
+  ['Pick your diet style', 'Vegetarian, vegan, keto and more, plus any allergies.'],
+  ['Add health and budget', 'Then the AI writes your 7-day plan.'],
+]
+
+const goals = {
+  'Lose weight': 'For weight loss, DietX aims for a calorie deficit, with lean protein and plenty of fibre in the week.',
+  'Gain muscle': 'For muscle, DietX raises your calories and protein, and builds meals around complex carbs.',
+  'Eat healthier': 'To eat healthier, DietX leans on whole foods and keeps processed ingredients to a minimum.',
 }
 
-const swapReasons = ['Too time-consuming', "Don't have ingredients", 'Dislike this dish']
+const groceries = [['Paneer', '400g'], ['Chickpeas', '350g'], ['Basmati rice', '500g'], ['Spinach', '300g'], ['Eggs', '6']]
+const monday = [['Breakfast', 'Moong Dal Chilla'], ['Lunch', lunch.name], ['Dinner', 'Veg Pulao']]
 
-function PlanPreview() {
-  const [cuisine, setCuisine] = useState('indian')
-  const [openDrawer, setOpenDrawer] = useState(-1)
-  const [swapped, setSwapped] = useState({})
-
-  const meals = SAMPLES[cuisine].meals.map((meal, i) => (swapped[`${cuisine}-${i}`] ? meal.alt : meal))
-  const total = (key) => meals.reduce((sum, meal) => sum + meal[key], 0)
-
-  const pickCuisine = (id) => {
-    setCuisine(id)
-    setOpenDrawer(-1)
-  }
-  const swapMeal = (i) => {
-    const key = `${cuisine}-${i}`
-    setSwapped(prev => ({ ...prev, [key]: !prev[key] }))
-    setOpenDrawer(-1)
-  }
-
+function StatusBar() {
   return (
-    <div className="preview-shell" role="group" aria-label="Interactive DietX meal plan preview">
-      <div className="preview-screen">
-        <div className="preview-bar">
-          <span className="preview-day">Monday</span>
-          <div className="cuisine-toggle" role="group" aria-label="Sample cuisine style">
-            {['indian', 'western'].map(id => (
-              <button type="button" key={id} className={`cuisine-tab ${cuisine === id ? 'is-active' : ''}`} aria-pressed={cuisine === id} onClick={() => pickCuisine(id)}>
-                {id === 'indian' ? 'Indian' : 'Western'}
-              </button>
-            ))}
-          </div>
-        </div>
+    <div className="status-bar" aria-hidden="true">
+      <span>9:41</span>
+      <span className="status-marks">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0" /><path d="M8.53 16.11a6 6 0 0 1 6.95 0" /><circle cx="12" cy="19" r="1" /></svg>
+        <svg viewBox="0 0 24 24" width="16" height="14" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="7" width="16" height="10" rx="2" /><line x1="21" y1="10" x2="21" y2="14" /></svg>
+      </span>
+    </div>
+  )
+}
 
-        <MacroChips label="Sample day totals" protein={total('p')} carbs={total('c')} fat={total('f')} calories={total('cal')} />
-        <div className="meal-list" aria-live="polite">
-          {meals.map((meal, i) => (
-            <article className="meal-card" key={i}>
-              <div className="meal-top">
-                <div>
-                  <div className="meal-type-time">{meal.type} · {meal.time}</div>
-                  <h3 className="meal-name">{meal.name}</h3>
-                </div>
-                <button type="button" className="swap-btn" aria-expanded={openDrawer === i} aria-label={`Swap ${meal.name}`} onClick={() => setOpenDrawer(openDrawer === i ? -1 : i)}>
-                  <Icon name="swap" small />
-                  <span>Swap</span>
-                </button>
-              </div>
-              <MacroChips protein={meal.p} carbs={meal.c} fat={meal.f} calories={meal.cal} />
-              <p className="meal-instructions">{meal.instructions}</p>
-              <div className="ingredients-list">
-                {meal.ingredients.map(item => <span className="ing-pill" key={item}>{item}</span>)}
-              </div>
-              <div className={`swap-drawer ${openDrawer === i ? 'is-open' : ''}`}>
-                <div className="swap-drawer-label">Why swap this meal?</div>
-                <div className="reason-chips">
-                  {swapReasons.map(reason => (
-                    <button type="button" className="reason-chip" key={reason} onClick={() => swapMeal(i)}>{reason}</button>
-                  ))}
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
+function SampleMeal({ meal }) {
+  return (
+    <div className="meal-card">
+      <div className="meal-card-head">
+        <span className="meal-type-label">{meal.type}</span>
+        <span className={`macro-tag macro-tag--${meal.tag}`}>{meal.time}</span>
+      </div>
+      <h2 className="meal-dish-name">{meal.name}</h2>
+      <div className="meal-macros">
+        {[['CALORIES', `${meal.calories} CAL`], ['PROTEIN', `${meal.protein}G`], ['CARBS', `${meal.carbs}G`], ['FAT', `${meal.fat}G`]].map(([label, value]) => (
+          <div key={label}><span className="macro-item-label">{label}</span><span className="macro-item-val">{value}</span></div>
+        ))}
       </div>
     </div>
   )
 }
 
 export default function Landing() {
+  const root = useRef(null)
+  const [dinner, setDinner] = useState(0)
+  const [activeStep, setActiveStep] = useState(0)
+  const [quizGoal, setQuizGoal] = useState('Lose weight')
+  const [quizMeals, setQuizMeals] = useState('3')
+  const [goal, setGoal] = useState('Eat healthier')
+
+  useEffect(() => {
+    const page = root.current
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return
+    page.classList.add('js-animate', 'js-scroll')
+    const frame = requestAnimationFrame(() => requestAnimationFrame(() => page.classList.add('is-loaded')))
+    const observer = new IntersectionObserver((entries) => {
+      entries.filter(e => e.isIntersecting).forEach(({ target }) => {
+        setTimeout(() => target.classList.add('is-visible'), Number(target.dataset.delay ?? 0))
+        observer.unobserve(target)
+      })
+    }, { threshold: 0.1 })
+    page.querySelectorAll('.reveal-photo, .reveal-card, .closing-phone').forEach(el => observer.observe(el))
+    return () => { cancelAnimationFrame(frame); observer.disconnect() }
+  }, [])
+
   return (
-    <div className="landing">
-    <header className="topbar">
-      <div className="container topbar-inner">
-        <Link to="/" className="wordmark">DietX</Link>
-        <nav className="nav-links" aria-label="Main navigation">
-          <a href="#how-it-works">How it works</a>
-          <a href="#features">What&apos;s inside</a>
-          <a href="#cuisines">Cuisines</a>
-        </nav>
-        <div className="nav-actions">
-          <Link to="/login" className="signin-link">Sign in</Link>
-          <Link to="/signup" className="pill-btn pill-primary pill-btn-sm">Get started</Link>
+    <div className="landing" ref={root}>
+      <header className="site-header">
+        <div className="header-left">
+          <Link to="/" className="wordmark" aria-label="DietX home">DietX</Link>
+          <nav className="header-nav" aria-label="Primary">
+            <a href="#meal-plans" className="nav-link">Meal Plans</a>
+            <a href="#how-it-works" className="nav-link">How it works</a>
+          </nav>
         </div>
-      </div>
-    </header>
+        <div className="header-right">
+          <Link to="/signup" className="btn-primary">Get started</Link>
+          <Link to="/login" className="btn-outline">Sign in</Link>
+        </div>
+      </header>
 
-    <main>
-
-      <section className="hero">
-        <div className="container hero-grid">
+      <main>
+        <section className="hero" aria-label="Introduction">
           <div className="hero-copy">
-            <span className="eyebrow">AI-Powered 7-Day Meal Planner</span>
-            <div className="title-wrap">
-              <h1 className="hero-title">Your 7-day meal plan, built around you.</h1>
+            <h1 className="hero-title">
+              {['Your personalised ', 'meal plan, powered ', 'by AI'].map(line => <span key={line} className="hero-line-wrap"><span className="hero-line">{line}</span></span>)}
+            </h1>
+            <p className="hero-lead hero-fade">DietX writes a custom 7-day plan around your goals, your allergies and the food you love.</p>
+            <div className="hero-cta hero-fade"><Link to="/signup" className="btn-primary">Get started</Link></div>
+          </div>
+          <div className="hero-media"><img src={dal} alt="A ceramic bowl of golden dal topped with fresh coriander" /></div>
+        </section>
+
+        <section id="meal-plans" className="collage-section" aria-label="Sample meal plan">
+          <div className="collage-stage">
+            <div className="collage-item collage-photo collage-fork reveal-photo"><img src={fork} alt="A fork lifting saffron rice and dal from a bowl" /></div>
+            <article className="collage-item collage-plan-card reveal-card" data-delay="140">
+              <div className="plan-date">Monday</div>
+              <div className="meal-cards-row"><SampleMeal meal={lunch} /><SampleMeal meal={dinners[dinner]} /></div>
+              <div className="plan-card-actions"><button type="button" className="btn-swap" onClick={() => setDinner(d => 1 - d)}>Swap Meal</button></div>
+            </article>
+            <div className="collage-item collage-photo collage-hands reveal-photo" data-delay="280"><img src={hands} alt="Two hands holding a bowl of home-cooked food" /></div>
+            <div className="collage-item collage-photo collage-dal reveal-photo"><img src={dalSpoon} alt="A bowl of yellow dal with a steel spoon across its rim" /></div>
+            <aside className="collage-item collage-guide-card reveal-card">
+              <h3 className="guide-card-title">Weekly Grocery List</h3>
+              <p className="guide-card-text">Everything the week needs, in one list with amounts, so you shop once.</p>
+              <div className="guide-card-cta"><a href="#grocery-list" className="btn-primary btn-primary--sm">Read more</a></div>
+            </aside>
+          </div>
+        </section>
+
+        <section id="how-it-works" className="steps-section" aria-label="How DietX works">
+          <div className="steps-inner">
+            <div className="steps-left">
+              <h2 className="chapter-heading">Create your<br />perfect plan in<br />just a few steps</h2>
+              <ol className="steps-list">
+                {steps.map(([title, desc], i) => (
+                  <li key={title} className={`step-item ${i === activeStep ? 'is-active' : ''}`} onClick={() => setActiveStep(i)}>
+                    <span className="step-dot" aria-hidden="true" />
+                    <span className="step-num">{i + 1}</span>
+                    <div><div className="step-title">{title}</div><p className="step-desc">{desc}</p></div>
+                  </li>
+                ))}
+              </ol>
             </div>
-            <p className="hero-summary">
-              Answer five short steps and DietX writes a full week of meals—complete with calories, protein, carbs, fat, ingredients in grams, short cooking steps, and a weekly grocery list.
-            </p>
-            <div className="hero-actions">
-              <Link to="/signup" className="pill-btn pill-primary">Get started</Link>
-              <Link to="/login" className="signin-link">Already have an account? Sign in</Link>
+            <div className="steps-right">
+              <div className="phone-frame step-phone" role="group" aria-label="Preview of the first step">
+                <div className="phone-island" aria-hidden="true" />
+                <div className="step-phone-bar"><span className="step-phone-icon" /><span>DietX</span><span className="step-phone-icon" /></div>
+                <div className="quiz-card">
+                  <div className="quiz-title">Tell us what you are looking for</div>
+                  <div className="quiz-sub">What are your goals?</div>
+                  <div className="quiz-options">
+                    {['Lose weight', 'Gain muscle', 'Maintain weight', 'Eat healthier', 'More energy'].map(g => (
+                      <button key={g} type="button" className={`quiz-pill ${quizGoal === g ? 'is-selected' : ''}`} aria-pressed={quizGoal === g} onClick={() => setQuizGoal(g)}>{g}</button>
+                    ))}
+                  </div>
+                  <div className="quiz-sub">How many meals a day?</div>
+                  <div className="quiz-options">
+                    {['2', '3', '4', '5'].map(n => (
+                      <button key={n} type="button" className={`quiz-pill ${quizMeals === n ? 'is-selected' : ''}`} aria-pressed={quizMeals === n} onClick={() => setQuizMeals(n)}>{n} meals</button>
+                    ))}
+                  </div>
+                  <div className="quiz-thumbs">
+                    {[thumbDal, thumbGreens, thumbGrain, thumbBeet, thumbYoghurt].map(src => <div key={src} className="quiz-thumb"><img src={src} alt="" /></div>)}
+                  </div>
+                </div>
+                <Link to="/signup" className="btn-save">Continue</Link>
+              </div>
             </div>
-            <p className="hero-auth-note">Create an account with Google or with email and password.</p>
           </div>
+        </section>
 
-          <PlanPreview />
-        </div>
-      </section>
-
-      <section className="section" id="how-it-works">
-        <div className="container">
-          <div className="section-header">
-            <span className="eyebrow">How it works</span>
-            <h2 className="section-title">Five short steps to your week.</h2>
-            <p className="section-subtitle">
-              Tell DietX how you actually eat, cook, and shop. Your plan is written from scratch around your answers.
-            </p>
+        <section className="meal-types-section" aria-label="Plans for your goal">
+          <div className="meal-types-header">
+            <h2 className="chapter-heading">A meal plan that<br />actually fits your life</h2>
+            <div className="meal-pills">
+              {Object.keys(goals).map(g => <button key={g} type="button" className={`meal-pill ${goal === g ? 'is-active' : ''}`} aria-pressed={goal === g} onClick={() => setGoal(g)}>{g}</button>)}
+            </div>
           </div>
-
-          <div className="steps-grid">
-            <article className="step-card">
-              <div className="step-num">01</div>
-              <h3 className="step-title">Stats &amp; goals</h3>
-              <p className="step-desc">Your age, height and weight, and whether you want to lose weight, maintain, or gain muscle.</p>
-            </article>
-
-            <article className="step-card">
-              <div className="step-num">02</div>
-              <h3 className="step-title">Lifestyle &amp; cooking time</h3>
-              <p className="step-desc">How active you are, how many meals you eat each day, and how long you have to cook each one.</p>
-            </article>
-
-            <article className="step-card">
-              <div className="step-num">03</div>
-              <h3 className="step-title">Foods you love &amp; dislike</h3>
-              <p className="step-desc">Keep your favourite dishes in the week and leave out ingredients you never want to see.</p>
-            </article>
-
-            <article className="step-card">
-              <div className="step-num">04</div>
-              <h3 className="step-title">Diet type &amp; allergies</h3>
-              <p className="step-desc">Vegetarian, vegan, keto, paleo, Mediterranean, or no restrictions, plus any allergies to avoid.</p>
-            </article>
-
-            <article className="step-card">
-              <div className="step-num">05</div>
-              <h3 className="step-title">Health &amp; budget</h3>
-              <p className="step-desc">Note any health conditions and your weekly grocery budget so every meal stays practical.</p>
-            </article>
+          <div className="meal-photos-track" tabIndex={0} role="group" aria-label="Food photos">
+            {[[greens, 'Greens and grain in a pale bowl'], [raita, 'Pink beetroot raita in a steel bowl'], [peas, 'Yellow dal topped with green peas'], [spinachDal, 'Yellow lentil stew with leafy greens'], [masala, 'Spiced vegetables with coriander']].map(([src, alt], i) => (
+              <div key={src} className="meal-photo-frame reveal-photo" data-delay={i * 90}><img src={src} alt={alt} /></div>
+            ))}
           </div>
-        </div>
-      </section>
+          <p className="meal-types-copy" aria-live="polite">{goals[goal]}</p>
+        </section>
 
-      <section className="section" id="features">
-        <div className="container">
-          <div className="section-header">
-            <span className="eyebrow">What&apos;s inside</span>
-            <h2 className="section-title">Everything you need to cook the week.</h2>
-            <p className="section-subtitle">
-              No guesswork, no vague portions. Every day is laid out clearly so you can shop once and cook without friction.
-            </p>
-          </div>
-
-          <div className="features-grid">
-
-            <article className="feature-card">
-              <div>
-                <div className="feature-head">
-                  <span className="feature-icon" aria-hidden="true">
-                    <Icon name="chart" />
-                  </span>
-                  <h3 className="feature-title">Macros, grams &amp; short steps</h3>
-                </div>
-                <p className="feature-desc">
-                  Every meal shows calories, protein, carbs, and fat alongside exact ingredient weights in grams and brief, clear cooking steps.
-                </p>
-              </div>
-              <div>
-                <div className="meal-macros" style={{ marginBottom: 10 }}>
-                  <span className="chip chip-p">P 26g</span>
-                  <span className="chip chip-c">C 32g</span>
-                  <span className="chip chip-f">F 9g</span>
-                  <span className="chip chip-cal">313 kcal</span>
-                </div>
-                <div className="ingredients-list">
-                  <span className="ing-pill">Yellow moong dal 60g</span>
-                  <span className="ing-pill">Low-fat paneer 60g</span>
-                  <span className="ing-pill">Onion 35g</span>
-                  <span className="ing-pill">Ghee 5g</span>
+        <section id="grocery-list" className="guide-section" aria-label="Weekly grocery list">
+          <div className="guide-inner">
+            <div className="guide-left">
+              <h2 className="chapter-heading">Your shopping,<br />already written down</h2>
+              <p className="guide-desc">Every plan comes with one grocery list for the whole week. Tick things off as you shop, or export the plan as a PDF and stick it on the fridge.</p>
+              <div className="guide-cta"><Link to="/signup" className="btn-primary">Get started</Link></div>
+            </div>
+            <div className="guide-right">
+              <div className="guide-panel">
+                <div className="phone-frame guide-phone" role="img" aria-label="Preview of a weekly grocery list">
+                  <StatusBar />
+                  <div className="guide-phone-thumb"><img src={thumbGreens} alt="" /></div>
+                  <div className="guide-phone-title">Grocery list</div>
+                  <ul className="guide-list">
+                    {groceries.map(([item, amount]) => <li key={item} className="guide-list-item"><div className="guide-list-text"><strong>{item}</strong></div><div className="guide-list-text"><span>{amount}</span></div></li>)}
+                  </ul>
                 </div>
               </div>
-            </article>
-
-            <article className="feature-card">
-              <div>
-                <div className="feature-head">
-                  <span className="feature-icon" aria-hidden="true">
-                    <Icon name="swap" />
-                  </span>
-                  <h3 className="feature-title">Swap any meal—and say why</h3>
-                </div>
-                <p className="feature-desc">
-                  Don&apos;t feel like a dish? Swap that single meal without regenerating the whole week, and tell DietX why so the replacement fits better.
-                </p>
-              </div>
-              <div className="reason-chips">
-                <span className="ing-pill">Too time-consuming</span>
-                <span className="ing-pill">Don&apos;t have ingredients</span>
-                <span className="ing-pill">Too heavy</span>
-              </div>
-            </article>
-
-            <article className="feature-card">
-              <div>
-                <div className="feature-head">
-                  <span className="feature-icon" aria-hidden="true">
-                    <Icon name="bag" />
-                  </span>
-                  <h3 className="feature-title">Weekly grocery list</h3>
-                </div>
-                <p className="feature-desc">
-                  All seven days combined into one tidy shopping list with total quantities, so you can shop once for the week and check items off as you go.
-                </p>
-              </div>
-              <div className="mini-grocery">
-                <ul className="mini-grocery-list">
-                  <li className="mini-grocery-item">
-                    <label className="grocery-check-label"><input type="checkbox" className="grocery-check" defaultChecked /><span>Low-fat paneer</span></label>
-                    <span className="grocery-qty">650 g</span>
-                  </li>
-                  <li className="mini-grocery-item">
-                    <label className="grocery-check-label"><input type="checkbox" className="grocery-check" /><span>Yellow moong dal</span></label>
-                    <span className="grocery-qty">350 g</span>
-                  </li>
-                  <li className="mini-grocery-item">
-                    <label className="grocery-check-label"><input type="checkbox" className="grocery-check" /><span>Spinach (palak)</span></label>
-                    <span className="grocery-qty">400 g</span>
-                  </li>
-                </ul>
-              </div>
-            </article>
-
-            <article className="feature-card">
-              <div>
-                <div className="feature-head">
-                  <span className="feature-icon" aria-hidden="true">
-                    <Icon name="save" />
-                  </span>
-                  <h3 className="feature-title">Save plans &amp; export PDF</h3>
-                </div>
-                <p className="feature-desc">
-                  Save any 7-day plan to your account to come back to later, or export it as a clean PDF to print for the fridge or share with your kitchen.
-                </p>
-              </div>
-              <div className="mini-actions">
-                <span className="mini-pill mini-pill-dark">
-                  <Icon name="save" small />
-                  Save plan
-                </span>
-                <span className="mini-pill mini-pill-outline">
-                  <Icon name="download" small />
-                  Export PDF
-                </span>
-              </div>
-            </article>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="section" id="cuisines">
-        <div className="container">
-          <div className="section-header">
-            <span className="eyebrow">Cuisines</span>
-            <h2 className="section-title">Indian home cooking and Western food.</h2>
-            <p className="section-subtitle">
-              Whether your kitchen runs on dal, sabzi, paneer, and phulkas—or oats, grilled bowls, and pasta—DietX plans with familiar ingredients you actually cook at home.
-            </p>
+        <section className="kitchen-section" aria-label="Home cooking with DietX">
+          <img className="kitchen-bg" src={kitchen} alt="A person in a rust-coloured jumper preparing a salad in a warm wooden kitchen" />
+          <div className="kitchen-scrim" aria-hidden="true" />
+          <div className="kitchen-content">
+            <p className="kitchen-quote">Real home-cooked meals, planned around your week</p>
+            <p className="kitchen-sub">Indian and Western dishes, with ingredients in grams and short cooking steps.</p>
           </div>
+        </section>
 
-          <div className="cuisine-grid">
-            <div className="cuisine-box">
-              <div className="cuisine-label">Indian Home Cooking</div>
-              <ul className="cuisine-dishes">
-                <li className="cuisine-dish">
-                  <div>
-                    <div className="cuisine-dish-name">Moong Dal Chilla with Paneer Stuffing</div>
-                    <div className="cuisine-dish-meta">Breakfast · 15 min</div>
-                  </div>
-                  <span className="chip chip-cal">313 kcal</span>
-                </li>
-                <li className="cuisine-dish">
-                  <div>
-                    <div className="cuisine-dish-name">Palak Dal with Jeera Rice &amp; Curd</div>
-                    <div className="cuisine-dish-meta">Lunch · 20 min</div>
-                  </div>
-                  <span className="chip chip-cal">434 kcal</span>
-                </li>
-                <li className="cuisine-dish">
-                  <div>
-                    <div className="cuisine-dish-name">Tawa Chicken Tikka &amp; Sautéed Bhindi</div>
-                    <div className="cuisine-dish-meta">Dinner · 20 min</div>
-                  </div>
-                  <span className="chip chip-cal">348 kcal</span>
-                </li>
+        <section className="closing-section" aria-label="Get started">
+          <h2 className="closing-title">AI-powered.<br />Personalised.<br />Delicious.</h2>
+          <p className="closing-lead">Answer five short steps and get your personalised 7-day meal plan.</p>
+          <div className="closing-phone-wrap">
+            <div className="phone-frame closing-phone" role="img" aria-label="Preview of a day in a DietX plan">
+              <div className="closing-island" />
+              <StatusBar />
+              <div className="closing-circles">{[circleDal, circleBowl, circleCream].map(src => <div key={src} className="closing-circle"><img src={src} alt="" /></div>)}</div>
+              <div className="closing-phone-heading">Monday</div>
+              <ul className="guide-list closing-day">
+                {monday.map(([type, name]) => <li key={type} className="guide-list-item"><div className="guide-list-text"><strong>{name}</strong><span>{type}</span></div></li>)}
+              </ul>
+              <div className="phone-home-bar" />
+            </div>
+          </div>
+          <div className="closing-cta"><Link to="/signup" className="btn-primary">Get started</Link></div>
+        </section>
+      </main>
+
+      <footer className="site-footer">
+        <div className="footer-inner">
+          <div className="footer-top">
+            <Link to="/" className="wordmark footer-wordmark" aria-label="DietX home">DietX</Link>
+            <div className="footer-actions">
+              <Link to="/signup" className="btn-footer-white">Get started</Link>
+              <Link to="/login" className="btn-footer-outline">Sign in</Link>
+            </div>
+          </div>
+          <div className="footer-middle">
+            <p className="footer-col-title">Seven days of meals, made for you.</p>
+            <div>
+              <div className="footer-col-title">Product</div>
+              <ul className="footer-links">
+                <li><a href="#meal-plans">Meal Plans</a></li>
+                <li><a href="#how-it-works">How it works</a></li>
+                <li><a href="#grocery-list">Grocery list</a></li>
               </ul>
             </div>
-
-            <div className="cuisine-box">
-              <div className="cuisine-label">Western Food</div>
-              <ul className="cuisine-dishes">
-                <li className="cuisine-dish">
-                  <div>
-                    <div className="cuisine-dish-name">Greek Yogurt, Berry &amp; Oat Bowl</div>
-                    <div className="cuisine-dish-meta">Breakfast · 8 min</div>
-                  </div>
-                  <span className="chip chip-cal">336 kcal</span>
-                </li>
-                <li className="cuisine-dish">
-                  <div>
-                    <div className="cuisine-dish-name">Lemon Herb Chicken &amp; Quinoa Salad</div>
-                    <div className="cuisine-dish-meta">Lunch · 20 min</div>
-                  </div>
-                  <span className="chip chip-cal">452 kcal</span>
-                </li>
-                <li className="cuisine-dish">
-                  <div>
-                    <div className="cuisine-dish-name">Pan-Seared Salmon &amp; Roasted Broccoli</div>
-                    <div className="cuisine-dish-meta">Dinner · 18 min</div>
-                  </div>
-                  <span className="chip chip-cal">410 kcal</span>
-                </li>
+            <div>
+              <div className="footer-col-title">Account</div>
+              <ul className="footer-links">
+                <li><Link to="/signup">Get started</Link></li>
+                <li><Link to="/login">Sign in</Link></li>
               </ul>
             </div>
           </div>
+          <div className="footer-bottom"><div>© {new Date().getFullYear()} DietX</div></div>
         </div>
-      </section>
-
-      <section className="section">
-        <div className="container">
-          <div className="cta-box">
-            <h2 className="cta-title">Plan your week in five steps.</h2>
-            <p className="cta-desc">
-              Create your account with Google or email and password to build, save, and export your personalised 7-day meal plan.
-            </p>
-            <div className="cta-actions">
-              <Link to="/signup" className="pill-btn pill-primary">Get started</Link>
-              <p className="cta-signin">
-                Already have an account? <Link to="/login">Sign in</Link>
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <footer className="footer">
-      <div className="container footer-inner">
-        <span className="wordmark">DietX</span>
-        <div className="footer-links">
-          <a href="#how-it-works">How it works</a>
-          <a href="#features">What&apos;s inside</a>
-          <a href="#cuisines">Cuisines</a>
-          <Link to="/login">Sign in</Link>
-          <Link to="/signup">Get started</Link>
-        </div>
-      </div>
-    </footer>
+      </footer>
     </div>
   )
 }

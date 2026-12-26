@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PageHeader, StepActions, Toggle } from './ui'
+import { StepIntro, StepActions, Toggle } from './ui'
 
 const goals = [
   { id: 'lose', label: 'Lose weight' },
@@ -35,7 +35,7 @@ export default function StatsStep({ data, onUpdate, onNext }) {
 
   return (
     <>
-      <PageHeader title="Tell us about yourself">Let&apos;s start with the basics so we can personalize your plan.</PageHeader>
+      <StepIntro title="Tell us about yourself">Let&apos;s start with the basics so we can personalize your plan.</StepIntro>
 
       <div className="field-grid">
         <div>
@@ -63,8 +63,8 @@ export default function StatsStep({ data, onUpdate, onNext }) {
 
       <section className="group">
         <h2 className="group-title">What are your goals?</h2>
-        <p className="group-note">Select all that apply.</p>
-        <div className="pill-set">
+        <p className="small">Select all that apply.</p>
+        <div className="pills">
           {goals.map(g => (
             <Toggle key={g.id} selected={selectedGoals.includes(g.id)} onClick={() => toggleGoal(g.id)}>{g.label}</Toggle>
           ))}

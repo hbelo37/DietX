@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Choice, PageHeader, StepActions, Toggle } from './ui'
+import { Choice, StepIntro, StepActions, Toggle } from './ui'
 
 const activityLevels = [
   { id: 'sedentary', label: 'Sedentary', desc: 'Desk job, little exercise' },
@@ -38,11 +38,11 @@ export default function LifestyleStep({ data, onUpdate, onNext, onBack }) {
 
   return (
     <>
-      <PageHeader title="Your lifestyle">How active are you and how much time do you have to cook?</PageHeader>
+      <StepIntro title="Your lifestyle">How active are you and how much time do you have to cook?</StepIntro>
 
       <section className="group">
         <h2 className="group-title">Activity level</h2>
-        <div className="stack">
+        <div className="choices">
           {activityLevels.map(a => (
             <Choice key={a.id} selected={activity === a.id} onClick={() => setActivity(a.id)} label={a.label} desc={a.desc} />
           ))}
@@ -51,7 +51,7 @@ export default function LifestyleStep({ data, onUpdate, onNext, onBack }) {
 
       <section className="group">
         <h2 className="group-title">Max cooking time per meal</h2>
-        <div className="choice-grid">
+        <div className="choices">
           {cookingTimes.map(t => (
             <Choice key={t.id} selected={cookingTime === t.id} onClick={() => setCookingTime(t.id)} label={t.label} desc={t.desc} />
           ))}
@@ -60,7 +60,7 @@ export default function LifestyleStep({ data, onUpdate, onNext, onBack }) {
 
       <section className="group">
         <h2 className="group-title">Meals per day</h2>
-        <div className="pill-set">
+        <div className="pills">
           {['2', '3', '4', '5'].map(n => (
             <Toggle key={n} selected={mealsPerDay === n} onClick={() => setMealsPerDay(n)}>{n} meals</Toggle>
           ))}
