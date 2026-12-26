@@ -10,6 +10,10 @@ export function cleanPlan(plan) {
       ...day,
       meals: array(day.meals).filter(Boolean).map((meal) => ({
         ...meal,
+        calories: Math.round(num(meal.calories)),
+        protein: Math.round(num(meal.protein)),
+        carbs: Math.round(num(meal.carbs)),
+        fat: Math.round(num(meal.fat)),
         ingredients: array(meal.ingredients).filter(Boolean).map((ing) => (typeof ing === 'object' ? ing : { name: ing })),
       })),
     })),
@@ -18,7 +22,7 @@ export function cleanPlan(plan) {
 
 // Totals come from the meals themselves, so they stay right after a meal is swapped.
 export function dayTotals(day) {
-  const add = (key) => Math.round(array(day.meals).reduce((sum, meal) => sum + num(meal?.[key]), 0))
+  const add = (key) => Math.round(array(day?.meals).reduce((sum, meal) => sum + num(meal?.[key]), 0))
   return { calories: add('calories'), protein: add('protein'), carbs: add('carbs'), fat: add('fat') }
 }
 
@@ -28,3 +32,14 @@ export function averageTotals(plan) {
   const avg = (key) => Math.round(days.reduce((sum, day) => sum + day[key], 0) / days.length)
   return { calories: avg('calories'), protein: avg('protein'), carbs: avg('carbs'), fat: avg('fat') }
 }
+
+// Where the calories come from: 4 per gram of protein and carbs, 9 per gram of fat
+export function energySplit({ protein, carbs, fat }) {
+  const parts = [num(protein) * 4, num(carbs) * 4, num(fat) * 9]
+  const total = parts[0] + parts[1] + parts[2]
+  return parts.map((part) => (total ? part / total : 0))
+}
+
+export const cookingSteps = (text) => String(text ?? '').split(/(?<=[.!?])\s+(?=[A-Z])/).map((s) => s.trim()).filter(Boolean)
+
+export const todayName = () => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date().getDay()]

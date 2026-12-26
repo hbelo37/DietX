@@ -1,3 +1,5 @@
+import { jsonrepair } from 'jsonrepair'
+
 // Shared by the AI endpoints. Files under a "_" folder are not deployed as endpoints.
 
 // If AI features start failing with "model does not exist", check
@@ -36,9 +38,15 @@ export async function callGroq(options, tooLongMessage = 'The AI response was cu
   const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model: GROQ_MODEL, reasoning_effort: 'low', ...options }),
+    body: JSON.stringify({ model: GROQ_MODEL, reasoning_effort: 'low', response_format: { type: 'json_object' }, ...options }),
   })
   const data = await response.json().catch(() => null)
+
+  // Groq rejects its own output when the JSON is slightly off, but sends it back. It can usually be repaired.
+  if (response.status === 400 && data?.error?.code === 'json_validate_failed') {
+    console.warn('Groq returned invalid JSON')
+    return data.error.failed_generation ?? ''
+  }
 
   if (!response.ok) {
     console.error('Groq error:', response.status, data?.error?.message)
@@ -55,12 +63,37 @@ export async function callGroq(options, tooLongMessage = 'The AI response was cu
   return choice.message.content
 }
 
+// Thrown when the AI's answer can't be used, so asking again may help.
+export class BadAnswerError extends HttpError {
+  constructor(message) {
+    super(502, message)
+  }
+}
+
 export function parseJsonObject(content) {
-  const json = content.match(/\{[\s\S]*\}/)?.[0].replace(/,\s*([\]}])/g, '$1')
+  const start = content.indexOf('{')
+  if (start !== -1) {
+    // Drop any text after the last closing brace, unless the answer never closes.
+    const end = content.lastIndexOf('}')
+    const json = end > start ? content.slice(start, end + 1) : content.slice(start)
+    for (const read of [JSON.parse, (text) => JSON.parse(jsonrepair(text))]) {
+      try {
+        const value = read(json)
+        if (value && typeof value === 'object' && !Array.isArray(value)) return value
+      } catch { /* try the next way */ }
+    }
+  }
+  throw new BadAnswerError('The AI returned an unreadable response. Please try again.')
+}
+
+// Asks once more when the answer can't be used and there is still time before the function is stopped.
+export async function withRetry(run, startedAt = Date.now()) {
   try {
-    return JSON.parse(json)
-  } catch {
-    throw new HttpError(502, 'The AI returned an unreadable response. Please try again.')
+    return await run()
+  } catch (err) {
+    if (!(err instanceof BadAnswerError) || Date.now() - startedAt > 25000) throw err
+    console.warn('Asking the AI again:', err.message)
+    return run()
   }
 }
 

@@ -5,42 +5,47 @@ import { useAuth } from '../context/DietXAuthContext'
 const icons = {
   back: <polyline points="15 18 9 12 15 6" />,
   down: <polyline points="6 9 12 15 18 9" />,
-  save: <><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></>,
-  download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></>,
-  refresh: <><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></>,
+  next: <><line x1="4" y1="12" x2="20" y2="12" /><polyline points="14 6 20 12 14 18" /></>,
+  plus: <><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></>,
+  today: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4.5" /></>,
+  plans: <><rect x="4" y="4" width="16" height="16" rx="3" /><line x1="4" y1="10" x2="20" y2="10" /><line x1="10" y1="10" x2="10" y2="20" /></>,
+  save: <path d="M6 3h12v18l-6-4.5L6 21z" />,
+  download: <><path d="M4 16v4h16v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></>,
+  refresh: <><polyline points="21 4 21 10 15 10" /><path d="M19.5 15a8 8 0 1 1-1.9-8.3L21 10" /></>,
+  swap: <><polyline points="17 2 21 6 17 10" /><path d="M3 12V9a3 3 0 0 1 3-3h15" /><polyline points="7 22 3 18 7 14" /><path d="M21 12v3a3 3 0 0 1-3 3H3" /></>,
+  check: <polyline points="5 12.5 10 17.5 19 7" />,
+  clock: <><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15.5 14" /></>,
 }
 
-export function Icon({ name, small }) {
+export function Icon({ name }) {
   return (
-    <svg className={small ? 'icon-sm' : 'icon'} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {icons[name]}
     </svg>
   )
 }
 
-export function AppShell({ children, className = '' }) {
+export const Logo = ({ to }) => <Link to={to} className="logo" aria-label="DietX home">DietX</Link>
+
+export function AppShell({ children }) {
   const { user, signOut } = useAuth()
   const email = user?.email ?? ''
   return (
-    <div className={`app ${className}`}>
-      <header className="site-header app-header">
-        <div className="header-left">
-          <Link to="/dashboard" className="wordmark" aria-label="DietX home">DietX</Link>
-          <nav className="header-nav" aria-label="Primary">
-            <NavLink to="/dashboard" className="nav-link">Home</NavLink>
-            <NavLink to="/saved-plans" className="nav-link">Saved plans</NavLink>
-          </nav>
-        </div>
-        <div className="header-right">
-          <Link to="/onboarding" className="btn-primary btn-primary--sm">New meal plan</Link>
-          <details className="account">
-            <summary aria-label="Account">{email.charAt(0) || '·'}</summary>
-            <div className="account-menu">
-              <p>{email}</p>
-              <button type="button" className="btn-swap" onClick={() => signOut()}>Sign out</button>
-            </div>
-          </details>
-        </div>
+    <div className="app">
+      <header className="bar">
+        <Logo to="/dashboard" />
+        <nav className="nav" aria-label="Primary">
+          <NavLink to="/dashboard"><Icon name="today" />Today</NavLink>
+          <NavLink to="/onboarding"><Icon name="plus" />New plan</NavLink>
+          <NavLink to="/saved-plans"><Icon name="plans" />Plans</NavLink>
+        </nav>
+        <details className="account">
+          <summary aria-label="Account">{email.charAt(0) || '·'}</summary>
+          <div className="account-menu">
+            <p>{email}</p>
+            <button type="button" className="btn btn-quiet" onClick={() => signOut()}>Sign out</button>
+          </div>
+        </details>
       </header>
       {children}
     </div>
@@ -52,45 +57,8 @@ export function Notice({ type = 'error', children }) {
   return <p className={`notice notice-${type}`} role={type === 'error' ? 'alert' : 'status'}>{children}</p>
 }
 
-export function Macros({ calories, protein, carbs, fat, large, label }) {
-  return (
-    <div className={`macros ${large ? 'macros-lg' : ''}`} role="group" aria-label={label ?? 'Nutrition'}>
-      {[['Calories', calories], ['Protein', `${protein}g`], ['Carbs', `${carbs}g`], ['Fat', `${fat}g`]].map(([name, value]) => (
-        <div key={name}>
-          <span className="macro-item-label">{name}</span>
-          <span className="macro-item-val">{value}</span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-export function StepIntro({ title, children }) {
-  return <><h1 className="title">{title}</h1><p className="lead">{children}</p></>
-}
-
-export function Choice({ selected, onClick, label, desc }) {
-  return (
-    <button type="button" className="choice" aria-pressed={selected} onClick={onClick}>
-      <b>{label}</b><span>{desc}</span>
-    </button>
-  )
-}
-
-export function Toggle({ selected, onClick, children }) {
+export function Pill({ selected, onClick, children }) {
   return <button type="button" className="pill" aria-pressed={selected} onClick={onClick}>{children}</button>
-}
-
-export function StepActions({ onBack, onNext, nextLabel = 'Continue', error }) {
-  return (
-    <div className="step-actions">
-      <Notice>{error}</Notice>
-      <div className="row">
-        {onBack && <button type="button" className="btn-outline" onClick={onBack}>Back</button>}
-        <button type="button" className="btn-primary" onClick={onNext}>{nextLabel}</button>
-      </div>
-    </div>
-  )
 }
 
 export function Sheet({ title, onClose, children }) {
@@ -102,7 +70,7 @@ export function Sheet({ title, onClose, children }) {
   }, [])
   return (
     <dialog ref={ref} className="sheet" aria-label={title} onCancel={(e) => { e.preventDefault(); onClose() }}>
-      <h2 className="heading">{title}</h2>
+      <h2>{title}</h2>
       {children}
     </dialog>
   )

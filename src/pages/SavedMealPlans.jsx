@@ -4,7 +4,7 @@ import { useAuth } from '../context/DietXAuthContext'
 import { AppShell, Notice } from '../components/ui'
 import SavedPlanCard from '../components/SavedPlanCard'
 import MealPlan from './MealPlan'
-import hands from '../assets/photos/hands.webp'
+import grain from '../assets/bowls/grain.webp'
 
 export default function SavedMealPlans() {
   const { getSavedMealPlans, saveMealPlan } = useAuth()
@@ -12,7 +12,7 @@ export default function SavedMealPlans() {
   const [plans, setPlans] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  // The dashboard can link straight to one plan
+  // Today can link straight to one plan
   const [viewingId, setViewingId] = useState(location.state?.planId ?? null)
 
   const loadPlans = useCallback(async () => {
@@ -33,7 +33,7 @@ export default function SavedMealPlans() {
 
   const view = (id) => {
     setViewingId(id)
-    window.scrollTo({ top: 0, behavior: 'instant' })
+    window.scrollTo(0, 0)
   }
 
   const viewingPlan = plans.find(plan => plan.id === viewingId)
@@ -41,6 +41,7 @@ export default function SavedMealPlans() {
     return (
       <MealPlan
         plan={viewingPlan.plan_data}
+        title={viewingPlan.plan_name}
         onBack={() => view(null)}
         onSave={async (currentPlan) => {
           const planName = `${viewingPlan.plan_name} (updated ${new Date().toLocaleDateString()})`
@@ -54,30 +55,22 @@ export default function SavedMealPlans() {
 
   return (
     <AppShell>
-      <main className="wrap section">
-        <h1 className="title">Your saved plans</h1>
-        <div style={{ marginTop: 36 }}>
-          {loading ? (
-            <p className="loading" role="status">Loading…</p>
-          ) : error ? (
-            <Notice>{error}</Notice>
-          ) : plans.length === 0 ? (
-            <section className="empty">
-              <div>
-                <h2 className="heading">No saved plans yet</h2>
-                <p className="lead">Make your first one. It takes five short steps.</p>
-                <Link to="/onboarding" className="btn-primary">Plan my week</Link>
-              </div>
-              <img src={hands} alt="Two hands holding a bowl of lentils and rice" />
-            </section>
-          ) : (
-            <div className="plan-grid">
-              {plans.map(plan => (
-                <SavedPlanCard key={plan.id} plan={plan} action={<button type="button" className="btn-swap" onClick={() => view(plan.id)}>View plan</button>} />
-              ))}
-            </div>
-          )}
-        </div>
+      <main className="page">
+        <h1>Plans</h1>
+        {loading ? (
+          <p className="empty-note" role="status">Loading…</p>
+        ) : error ? (
+          <Notice>{error}</Notice>
+        ) : plans.length === 0 ? (
+          <section className="empty">
+            <img src={grain} alt="" />
+            <h2>No saved plans yet</h2>
+            <p className="muted">Make a week you like, save it, and it stays here.</p>
+            <Link to="/onboarding" className="btn">Build my week</Link>
+          </section>
+        ) : (
+          <div className="plan-grid">{plans.map(plan => <SavedPlanCard key={plan.id} plan={plan} onOpen={() => view(plan.id)} />)}</div>
+        )}
       </main>
     </AppShell>
   )
