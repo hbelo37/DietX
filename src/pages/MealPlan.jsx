@@ -184,7 +184,7 @@ export default function MealPlan({ plan: initialPlan, onBack, backLabel = 'Saved
     try {
       // Plan text comes from the AI and from saved data, so it must not be read as HTML.
       const esc = (value) => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
-      const chip = (text, bg, ink) => `<span style="display:inline-block;background:${bg};color:${ink};padding:5px 10px;border-radius:15px;font-size:12px;margin:0 6px 6px 0;">${esc(text)}</span>`
+      const chip = (text, bg, ink) => `<span style="display:inline-block;background:${bg};color:${ink};padding:1px 10px 9px;border-radius:15px;font-size:12px;margin:0 6px 6px 0;">${esc(text)}</span>`
       const macros = (m) => chip(`P ${m.protein}g`, '#eaf7fa', '#2f7180') + chip(`C ${m.carbs}g`, '#f0f7e6', '#54682f') + chip(`F ${m.fat}g`, '#fbf7e4', '#7d6626') + chip(`${m.calories} kcal`, '#111111', '#ffffff')
       const serif = "font-family:Lora,Georgia,serif;font-weight:400;"
 
