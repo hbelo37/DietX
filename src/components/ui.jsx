@@ -5,7 +5,11 @@ import { useAuth } from '../context/DietXAuthContext'
 const icons = {
   back: <polyline points="15 18 9 12 15 6" />,
   down: <polyline points="6 9 12 15 18 9" />,
-  next: <><line x1="4" y1="12" x2="20" y2="12" /><polyline points="14 6 20 12 14 18" /></>,
+  next: <polyline points="9 6 15 12 9 18" />,
+  sunrise: <><path d="M7 17a5 5 0 0 1 10 0" /><line x1="3" y1="17" x2="21" y2="17" /><line x1="12" y1="5" x2="12" y2="8" /><line x1="5" y1="9" x2="6.8" y2="10.8" /><line x1="19" y1="9" x2="17.2" y2="10.8" /></>,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" /></>,
+  moon: <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" />,
+  snack: <><path d="M12 8c-2-2-7-1.5-7 4 0 4 3 8 5 8 1 0 1.3-.5 2-.5s1 .5 2 .5c2 0 5-4 5-8 0-5.5-5-6-7-4z" /><path d="M12 8c0-2 1-4 3-4.5" /></>,
   plus: <><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></>,
   today: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4.5" /></>,
   plans: <><rect x="4" y="4" width="16" height="16" rx="3" /><line x1="4" y1="10" x2="20" y2="10" /><line x1="10" y1="10" x2="10" y2="20" /></>,
@@ -19,7 +23,7 @@ const icons = {
 
 export function Icon({ name }) {
   return (
-    <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {icons[name]}
     </svg>
   )

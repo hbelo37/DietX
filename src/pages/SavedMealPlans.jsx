@@ -4,7 +4,6 @@ import { useAuth } from '../context/DietXAuthContext'
 import { AppShell, Notice } from '../components/ui'
 import SavedPlanCard from '../components/SavedPlanCard'
 import MealPlan from './MealPlan'
-import grain from '../assets/bowls/grain.webp'
 
 export default function SavedMealPlans() {
   const { getSavedMealPlans, saveMealPlan } = useAuth()
@@ -63,13 +62,12 @@ export default function SavedMealPlans() {
           <Notice>{error}</Notice>
         ) : plans.length === 0 ? (
           <section className="empty">
-            <img src={grain} alt="" />
             <h2>No saved plans yet</h2>
             <p className="muted">Make a week you like, save it, and it stays here.</p>
             <Link to="/onboarding" className="btn">Build my week</Link>
           </section>
         ) : (
-          <div className="plan-grid">{plans.map(plan => <SavedPlanCard key={plan.id} plan={plan} onOpen={() => view(plan.id)} />)}</div>
+          <div className="card">{plans.map(plan => <SavedPlanCard key={plan.id} plan={plan} onOpen={() => view(plan.id)} />)}</div>
         )}
       </main>
     </AppShell>

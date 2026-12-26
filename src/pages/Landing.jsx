@@ -1,64 +1,37 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import DayView, { SwapSheet, WeekStrip } from '../components/DayView'
-import { MacroRing } from '../components/Dial'
+import { Macros, WeekBars } from '../components/Dial'
+import Groceries from '../components/Groceries'
 import { Icon, Logo } from '../components/ui'
+import { averageTotals, dayTotals } from '../lib/nutrition'
 import { sampleWeek } from '../lib/sampleWeek'
-import dal from '../assets/bowls/dal.webp'
-import greens from '../assets/bowls/greens.webp'
-import grain from '../assets/bowls/grain.webp'
-import beet from '../assets/bowls/beet.webp'
-import yoghurt from '../assets/bowls/yoghurt.webp'
-import hummus from '../assets/bowls/hummus.webp'
-import kitchen from '../assets/photos/kitchen.webp'
 
-const bowls = [
-  { name: 'Dal tadka', src: dal, calories: 289, protein: 14, carbs: 38, fat: 9 },
-  { name: 'Sesame broccoli', src: greens, calories: 242, protein: 11, carbs: 18, fat: 14 },
-  { name: 'Quinoa and lentils', src: grain, calories: 348, protein: 17, carbs: 52, fat: 8 },
-  { name: 'Beetroot poriyal', src: beet, calories: 168, protein: 4, carbs: 20, fat: 8 },
-  { name: 'Jeera raita', src: yoghurt, calories: 147, protein: 9, carbs: 12, fat: 7 },
-  { name: 'Hummus bowl', src: hummus, calories: 338, protein: 12, carbs: 32, fat: 18 },
+// The example week's own ingredients, added up
+const groceries = Object.entries(sampleWeek.flatMap(d => d.meals).flatMap(m => m.ingredients).reduce((sum, { name, amount }) => (
+  { ...sum, [name]: (sum[name] ?? 0) + Number.parseInt(amount, 10) }
+), {})).sort((a, b) => b[1] - a[1]).map(([item, grams]) => ({ item, amount: `${grams}g` }))
+
+const answers = [['Goal', 'Gain muscle'], ['Activity', 'Moderately active'], ['Cooking time', '15 to 30 min'], ['Loves', 'Paneer, dal, eggs'], ['Avoids', 'Nuts, sesame']]
+
+const questions = [
+  ['Can I change a meal I don’t like?', 'Yes. Tap Swap on any meal and say why. You get a different dish, and the day’s numbers update.'],
+  ['Does it handle allergies?', 'Your allergies go into every plan and every swap. AI can make mistakes, so always check ingredients and labels yourself.'],
+  ['Which diets can I choose?', 'No restrictions, vegetarian, vegan, keto, paleo and Mediterranean. You can also list foods you never want to see.'],
+  ['Can I use the plan offline?', 'Export the whole week as a PDF to print or keep on your phone.'],
+  ['Is this medical advice?', 'No. DietX gives meal ideas. If you have a health condition, talk to a doctor or dietitian first.'],
 ]
 
-const groceries = [['Paneer', '400g'], ['Toor dal', '350g'], ['Spinach', '300g'], ['Basmati rice', '500g'], ['Curd', '600g'], ['Chicken breast', '680g'], ['Eggs', '6'], ['Bhindi', '280g']]
-
-function Hero() {
-  const [index, setIndex] = useState(0)
-  const [touched, setTouched] = useState(false)
-  const bowl = bowls[index]
-
-  useEffect(() => {
-    if (touched || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const timer = setInterval(() => setIndex(i => (i + 1) % bowls.length), 4200)
-    return () => clearInterval(timer)
-  }, [touched])
-
+function Phone({ title, side, children }) {
   return (
-    <section className="hero">
-      <div className="hero-copy">
-        <h1>Seven days of food, built around you</h1>
-        <p>Tell DietX your body, your goals and the food you love. AI writes the whole week, measured to the gram.</p>
-        <Link to="/signup" className="btn btn-lg">Build my week</Link>
-      </div>
-      <div className="hero-plate">
-        <MacroRing macros={bowl} width={3.4}>
-          {bowls.map((b, i) => <img key={b.name} src={b.src} alt={i === index ? b.name : ''} className={i === index ? 'is-on' : ''} />)}
-        </MacroRing>
-        <dl className="hero-data">
-          <div><dt>{bowl.name}</dt><dd>{bowl.calories}<small>kcal</small></dd></div>
-          {['protein', 'carbs', 'fat'].map(key => <div key={key} className={`dot ${key}`}><dt>{key}</dt><dd>{bowl[key]}<small>g</small></dd></div>)}
-        </dl>
-      </div>
-      <div className="hero-picker" role="group" aria-label="Choose a bowl">
-        {bowls.map((b, i) => <button type="button" key={b.name} aria-label={b.name} aria-pressed={i === index} onClick={() => { setTouched(true); setIndex(i) }}><img src={b.src} alt="" /></button>)}
-      </div>
-    </section>
+    <div className={`phone ${side ? `phone-side phone-${side}` : ''}`} inert={Boolean(side)} aria-hidden={side ? true : undefined}>
+      <div className="phone-screen"><p className="phone-title">{title}</p>{children}</div>
+    </div>
   )
 }
 
-// The real plan screen, running on an example week
-function TryIt() {
+// The real app screens, running on an example week
+function Demo() {
   const [week, setWeek] = useState(sampleWeek)
   const [index, setIndex] = useState(0)
   const [swap, setSwap] = useState(null)
@@ -73,85 +46,86 @@ function TryIt() {
   }
 
   return (
-    <section className="try" id="week">
-      <div className="section-head">
-        <h2>This is the app. Go on, use it.</h2>
-        <p>Pick a day. Tap a slice of the plate. Swap a meal you don&apos;t fancy.</p>
-      </div>
-      <div className="try-screen">
+    <div className="phones" id="app">
+      <Phone side="left" title="Your answers"><ul className="rows card">{answers.map(([k, v]) => <li key={k}><span>{k}</span><span>{v}</span></li>)}</ul><Macros macros={dayTotals(sampleWeek[2])} /></Phone>
+      <Phone title={day.day}>
         <WeekStrip days={week} index={index} onPick={setIndex} />
         <DayView key={index} day={day} onSwap={setSwap} />
-      </div>
-      <p className="fine">Example week. Yours is written from your own answers.</p>
+      </Phone>
+      <Phone side="right" title="Groceries"><Groceries items={groceries} /></Phone>
       {swap && <SwapSheet meal={swap} onClose={() => setSwap(null)} onSubmit={doSwap} />}
-    </section>
-  )
-}
-
-function Shopping() {
-  const [ticked, setTicked] = useState([0, 2])
-  const toggle = (i) => setTicked(prev => prev.includes(i) ? prev.filter(x => x !== i) : [...prev, i])
-  return (
-    <section className="shopping" id="groceries">
-      <div className="section-head">
-        <h2>One shop.<br />The whole week.</h2>
-        <p>Every ingredient across seven days, added up into one list. Tick it off in the aisle, or take it with you as a PDF.</p>
-      </div>
-      <ul className="receipt">
-        {groceries.map(([item, amount], i) => <li key={item}><label><input type="checkbox" checked={ticked.includes(i)} onChange={() => toggle(i)} /><span>{item}</span><span className="amount">{amount}</span></label></li>)}
-      </ul>
-    </section>
+    </div>
   )
 }
 
 export default function Landing() {
-  const root = useRef(null)
-
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const page = root.current
-    const move = () => page.style.setProperty('--scroll', window.scrollY)
-    window.addEventListener('scroll', move, { passive: true })
-    return () => window.removeEventListener('scroll', move)
-  }, [])
-
+  const average = averageTotals({ days: sampleWeek })
+  const before = sampleWeek[1].meals[3]
+  const after = sampleWeek[4].meals[3]
   return (
-    <div className="landing" ref={root}>
+    <div className="landing">
       <header className="bar">
         <Logo to="/" />
-        <nav className="nav nav-site" aria-label="Primary"><a href="#week">The app</a><a href="#you">Made for you</a><a href="#groceries">Groceries</a></nav>
-        <div className="bar-actions"><Link to="/login" className="text-link">Sign in</Link><Link to="/signup" className="btn">Get started</Link></div>
+        <nav className="nav nav-site" aria-label="Primary"><a href="#app">App</a><a href="#how">How it works</a><a href="#questions">Questions</a></nav>
+        <div className="bar-actions"><Link to="/login" className="text-link">Sign in</Link><Link to="/signup" className="btn btn-small">Get started</Link></div>
       </header>
       <main>
-        <Hero />
-        <TryIt />
+        <section className="hero">
+          <h1>A week of meals that fits you</h1>
+          <p>Answer a few questions. DietX uses AI to plan seven days of food, with calories, macros and one grocery list.</p>
+          <Link to="/signup" className="btn">Build my week</Link>
+        </section>
+        <Demo />
+        <p className="fine">Example week. Tap a day or a meal to try it.</p>
 
-        <section className="you" id="you">
-          <h2>It starts with you, not a template</h2>
-          <div className="you-grid">
-            <article className="you-goal"><h3>Your goal sets the numbers</h3><p>Lose weight, gain muscle, hold steady, eat healthier, or have more energy.</p><div className="you-rings">{[bowls[2], bowls[1], bowls[0]].map(b => <MacroRing key={b.name} macros={b} width={6}><img src={b.src} alt="" /></MacroRing>)}</div></article>
-            <article className="you-taste"><img src={beet} alt="" /><h3>Your taste sets the menu</h3><p>Rajma or risotto. Add what you love, and leave out what you don&apos;t.</p></article>
-            <article className="you-allergy"><h3>Your allergies are respected</h3><p>They go into every plan and every swap. Always check labels too.</p><div className="pills" aria-hidden="true">{['Gluten', 'Dairy', 'Nuts', 'Soy', 'Sesame'].map((a, i) => <span key={a} className={`pill ${i === 2 || i === 4 ? 'is-out' : ''}`}>{a}</span>)}</div></article>
-            <article className="you-time"><h3>Your evening sets the clock</h3><p>Fifteen minutes or an hour. Say how long you have to cook.</p><strong>15<small>min</small></strong></article>
+        <section className="block" id="how">
+          <h2>From your answers to your kitchen</h2>
+          <div className="features">
+            <article className="card">
+              <h3>Built from your answers</h3>
+              <p>Your body, goals, taste, budget and time to cook shape every meal.</p>
+              <ul className="rows">{answers.slice(0, 4).map(([k, v]) => <li key={k}><span>{k}</span><span>{v}</span></li>)}</ul>
+            </article>
+            <article className="card">
+              <h3>Swap what you don&apos;t fancy</h3>
+              <p>Say why, and get a different dish for that meal.</p>
+              <div className="swap-demo">
+                <p className="is-old"><span>{before.name}</span><span>{before.calories}</span></p>
+                <p className="swap-reason"><Icon name="swap" />Too heavy</p>
+                <p><span>{after.name}</span><span>{after.calories}</span></p>
+              </div>
+            </article>
+            <article className="card">
+              <h3>Shop once</h3>
+              <p>Every ingredient in the week, added up into one list.</p>
+              <ul className="rows">{groceries.slice(0, 4).map(({ item, amount }) => <li key={item}><span>{item}</span><span>{amount}</span></li>)}</ul>
+            </article>
           </div>
+          <article className="card week-card">
+            <div>
+              <h3>See the whole week at once</h3>
+              <p>Every day is split into protein, carbs and fat, so an uneven week is easy to spot.</p>
+              <Macros macros={average} />
+            </div>
+            <div className="week-chart">
+              <WeekBars days={sampleWeek.map(d => ({ totals: dayTotals(d) }))} />
+              <ol>{sampleWeek.map(d => <li key={d.day}><span>{d.day.slice(0, 3)}</span><b>{dayTotals(d).calories.toLocaleString('en-US')}</b></li>)}</ol>
+            </div>
+          </article>
         </section>
 
-        <section className="kitchen" aria-label="Home cooking">
-          <img src={kitchen} alt="A person in a rust-coloured jumper preparing a salad in a warm wooden kitchen" />
-          <h2>Food you would cook anyway. Just measured.</h2>
+        <section className="block questions" id="questions">
+          <h2>Questions</h2>
+          <div className="card">{questions.map(([q, a]) => <details key={q}><summary>{q}<Icon name="down" /></summary><p>{a}</p></details>)}</div>
         </section>
-
-        <Shopping />
 
         <section className="closing">
-          <div className="closing-bowls" aria-hidden="true">{[greens, dal, beet].map(src => <img key={src} src={src} alt="" />)}</div>
-          <h2>What will you eat on Monday?</h2>
-          <Link to="/signup" className="btn btn-lg">Build my week<Icon name="next" /></Link>
+          <h2>Plan next week now</h2>
+          <Link to="/signup" className="btn">Build my week</Link>
         </section>
       </main>
       <footer className="site-foot">
         <Logo to="/" />
-        <nav aria-label="Footer"><a href="#week">The app</a><a href="#you">Made for you</a><a href="#groceries">Groceries</a><Link to="/login">Sign in</Link></nav>
         <p>© {new Date().getFullYear()} DietX. Meal ideas, not medical advice.</p>
       </footer>
     </div>

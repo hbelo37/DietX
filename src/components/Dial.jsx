@@ -1,69 +1,69 @@
 import { energySplit } from '../lib/nutrition'
 
-// Arcs around a circle. `parts` are shares that add up to 1; each is drawn with a gap after it.
-function Arcs({ parts, radius, width, gap = 0.012, onPick, picked }) {
-  const length = 2 * Math.PI * radius
-  const starts = parts.map((_, i) => parts.slice(0, i).reduce((sum, p) => sum + p.share, 0))
-  return parts.map((part, i) => {
-    const size = Math.max(part.share - (parts.length > 1 ? gap : 0), 0.001) * length
-    return (
-      <circle
-        key={part.key} className={`arc ${onPick ? 'is-pickable' : ''} ${picked === i ? 'is-picked' : ''}`} cx="100" cy="100" r={radius} fill="none"
-        stroke={part.color} strokeWidth={width} strokeDasharray={`${size} ${length - size}`} strokeDashoffset={-starts[i] * length}
-        onClick={onPick ? () => onPick(i) : undefined}
-      />
-    )
+const TICKS = 64
+const SWEEP = 270
+
+// Which part of the day each tick belongs to. The first tick of a part is left out, to show where it starts.
+function assignTicks(shares) {
+  let part = 0
+  let end = shares[0] ?? 1
+  return Array.from({ length: TICKS }, (_, i) => {
+    const at = i / TICKS
+    let gap = false
+    while (at >= end && part < shares.length - 1) {
+      part += 1
+      end += shares[part]
+      gap = true
+    }
+    return { part, gap }
   })
 }
 
-const macroParts = (macros) => {
-  const [protein, carbs, fat] = energySplit(macros)
-  return [{ key: 'protein', share: protein, color: 'var(--protein)' }, { key: 'carbs', share: carbs, color: 'var(--carbs)' }, { key: 'fat', share: fat, color: 'var(--fat)' }]
-}
-
-// Colour always means a nutrient: protein, carbs or fat.
-export function MacroRing({ macros, width = 5, children, className = '' }) {
+// A gauge made of fine ticks. `shares` splits it into parts that add up to 1; `lit` picks one, or null for all.
+export function TickDial({ shares = [1], lit = null, onPick, waiting, children }) {
   return (
-    <div className={`dial ${className}`}>
+    <div className={`dial ${waiting ? 'is-waiting' : ''}`}>
       <svg viewBox="0 0 200 200" aria-hidden="true">
-        <circle cx="100" cy="100" r={98 - width / 2} fill="none" stroke="var(--line)" strokeWidth={width} />
-        <Arcs parts={macroParts(macros)} radius={98 - width / 2} width={width} />
+        {assignTicks(shares).map(({ part, gap }, i) => (
+          <g key={i} transform={`rotate(${(i / (TICKS - 1)) * SWEEP - SWEEP / 2} 100 100)`} onClick={onPick && (() => onPick(part))}>
+            {onPick && <line x1="100" y1="0" x2="100" y2="34" stroke="transparent" strokeWidth="9" />}
+            {!gap && <line className={`tick ${lit === null || lit === part ? 'is-lit' : ''}`} style={waiting && { animationDelay: `${(i / TICKS) * 2}s` }} x1="100" y1="8" x2="100" y2="24" />}
+          </g>
+        ))}
       </svg>
       <div className="dial-middle">{children}</div>
     </div>
   )
 }
 
-// A day as a plate: the outer ring is split between its meals, the inner ring between nutrients.
-export function DayDial({ meals, macros, picked, onPick }) {
-  const total = meals.reduce((sum, meal) => sum + meal.calories, 0)
-  const parts = meals.map((meal, i) => ({ key: i, share: total ? meal.calories / total : 1 / meals.length, color: picked === i ? 'var(--ink)' : 'var(--rim)' }))
-  const meal = meals[picked]
+export function Macros({ macros }) {
+  const split = energySplit(macros)
   return (
-    <div className="dial day-dial">
-      <svg viewBox="0 0 200 200" aria-hidden="true">
-        <Arcs parts={parts} radius={90} width={16} onPick={onPick} picked={picked} />
-        <Arcs parts={macroParts(meal ?? macros)} radius={74} width={4} />
-      </svg>
-      <div className="dial-middle">
-        <span className="dial-label">{meal ? meal.type?.toLowerCase() : 'Whole day'}</span>
-        <strong>{(meal ?? macros).calories}</strong>
-        <span className="dial-label">kcal</span>
-      </div>
-    </div>
-  )
-}
-
-export function MacroBars({ macros }) {
-  const [protein, carbs, fat] = energySplit(macros)
-  return (
-    <dl className="macro-bars">
-      {[['Protein', macros.protein, protein, 'protein'], ['Carbs', macros.carbs, carbs, 'carbs'], ['Fat', macros.fat, fat, 'fat']].map(([label, grams, share, name]) => (
+    <dl className="macros">
+      {['protein', 'carbs', 'fat'].map((name, i) => (
         <div key={name}>
-          <dt>{label}</dt><dd>{grams}<small>g</small></dd>
-          <i aria-hidden="true"><b style={{ width: `${share * 100}%`, background: `var(--${name})` }} /></i>
+          <dt>{name}</dt>
+          <dd>{macros[name]}<small>g</small></dd>
+          <i aria-hidden="true"><b style={{ width: `${split[i] * 100}%`, background: `var(--${name})` }} /></i>
         </div>
       ))}
     </dl>
+  )
+}
+
+// One bar per day, split by where the calories come from
+export function WeekBars({ days }) {
+  const most = Math.max(...days.map(d => d.totals.calories), 1)
+  return (
+    <span className="bars" aria-hidden="true">
+      {days.map(({ totals }, i) => {
+        const split = energySplit(totals)
+        return (
+          <i key={i} style={{ height: `${(totals.calories / most) * 100}%` }}>
+            {['protein', 'carbs', 'fat'].map((name, j) => <b key={name} style={{ flexGrow: split[j], background: `var(--${name})` }} />)}
+          </i>
+        )
+      })}
+    </span>
   )
 }
