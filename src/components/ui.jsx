@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Link, NavLink } from 'react-router-dom'
+import { useCoach } from '../context/CoachContext'
 import { useAuth } from '../context/DietXAuthContext'
 
 const icons = {
@@ -7,6 +8,11 @@ const icons = {
   swap: <><path d="M4 9h14l-4-4" /><path d="M20 15H6l4 4" /></>,
   home: <path d="M4 11.5 12 4l8 7.5V20h-5.5v-5.5h-5V20H4z" />,
   say: <path d="M5 5h14v10h-8l-4 4v-4H5z" />,
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" /><line x1="12" y1="18" x2="12" y2="21" /></>,
+  up: <><line x1="12" y1="19" x2="12" y2="5" /><polyline points="6 11 12 5 18 11" /></>,
+  sound: <><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></>,
+  stop: <rect x="7" y="7" width="10" height="10" rx="1.5" />,
+  minus: <line x1="5" y1="12" x2="19" y2="12" />,
   back: <polyline points="15 18 9 12 15 6" />,
   down: <polyline points="6 9 12 15 18 9" />,
   next: <polyline points="9 6 15 12 9 18" />,
@@ -31,6 +37,7 @@ export const Logo = ({ to }) => <Link to={to} className="logo" aria-label="DietX
 
 export function AppShell({ children }) {
   const { user, signOut } = useAuth()
+  const coach = useCoach()
   const email = user?.email ?? ''
   return (
     <div className="app">
@@ -39,6 +46,7 @@ export function AppShell({ children }) {
         <nav className="nav" aria-label="Primary">
           <NavLink to="/dashboard"><Icon name="home" />Home</NavLink>
           <NavLink to="/week"><Icon name="plans" />Week</NavLink>
+          <button type="button" className="nav-coach" onClick={() => coach.open()}><Icon name="say" />Coach</button>
           <NavLink to="/groceries"><Icon name="basket" />Groceries</NavLink>
           <NavLink to="/saved-plans"><Icon name="save" />Plans</NavLink>
         </nav>

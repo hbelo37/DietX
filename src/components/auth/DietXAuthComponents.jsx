@@ -2,6 +2,10 @@ import { useState, useEffect } from 'react'
 import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/DietXAuthContext'
 import { afterSignIn, guestIsReady } from '../../lib/draft'
+import { example } from '../../lib/example'
+import { dayTotals } from '../../lib/nutrition'
+import Art from '../Art'
+import { Totals } from '../DayView'
 import { Logo, Notice } from '../ui'
 
 function GoogleLogo() {
@@ -36,12 +40,34 @@ function oauthErrorFromUrl(search, hash) {
   }
 }
 
-function AuthScreen({ title, intro, form, footer }) {
+// Beside the form: a day from the example plan, as it looks inside
+const day = example.days[1]
+
+function Inside() {
+  return (
+    <aside className="inside" aria-label="An example day in DietX">
+      <h2>A week of meals, planned around you</h2>
+      <div className="card">
+        <Totals totals={dayTotals(day)} goal={example.target} />
+        <ul className="day-list">{day.meals.map((meal) => <li key={meal.type}><Art meal={meal} /><span><small className="cap">{meal.type.toLowerCase()}</small><b>{meal.name}</b></span></li>)}</ul>
+      </div>
+      <ul className="why">
+        <li>Meals that fit your goal, allergies and taste</li>
+        <li>One grocery list that follows every change</li>
+        <li>A coach to ask, whenever you need one</li>
+      </ul>
+    </aside>
+  )
+}
+
+function AuthScreen({ title, intro, form, isNew }) {
   const { email, setEmail, password, setPassword, error, info, pending, googlePending, onSubmit, onGoogle } = form
+  const [shown, setShown] = useState(false)
   return (
     <div className="auth">
-      <main className="auth-form">
+      <main className="door">
         <Logo to="/" />
+        <div className="door-in">
         <h1>{title}</h1>
         <p className="muted">{intro}</p>
 
@@ -50,26 +76,29 @@ function AuthScreen({ title, intro, form, footer }) {
           {googlePending ? 'Redirecting to Google…' : 'Continue with Google'}
         </button>
 
-        <div className="divider">or with email</div>
+        <p className="divider">or</p>
 
         <form onSubmit={onSubmit}>
           <div>
             <label className="label" htmlFor="email">Email</label>
             <input id="email" className="field" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
           </div>
-          <div>
+          <div className="secret">
             <label className="label" htmlFor="password">Password</label>
-            <input id="password" className="field" type="password" autoComplete={form.passwordAutoComplete} minLength={form.passwordMinLength} value={password} onChange={e => setPassword(e.target.value)} required />
+            <input id="password" className="field" type={shown ? 'text' : 'password'} autoComplete={form.passwordAutoComplete} minLength={form.passwordMinLength} value={password} onChange={e => setPassword(e.target.value)} required />
+            <button type="button" className="text-btn" aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Show'}</button>
           </div>
+          {form.passwordMinLength && <p className="muted small">At least {form.passwordMinLength} characters.</p>}
           <Notice>{error}</Notice>
           <Notice type="ok">{info}</Notice>
           <button type="submit" className="btn" disabled={pending}>
             {pending ? form.pendingLabel : form.submitLabel}
           </button>
         </form>
-
-        <p className="muted auth-foot">{footer}</p>
+        <p className="muted door-foot">{isNew ? <>Already have an account? <Link to="/login">Sign in</Link></> : <>New to DietX? <Link to="/signup">Create an account</Link></>}</p>
+        </div>
       </main>
+      <Inside />
     </div>
   )
 }
@@ -139,7 +168,6 @@ export function Login() {
         onSubmit: handleSubmit, onGoogle: handleGoogle,
         passwordAutoComplete: 'current-password', submitLabel: 'Sign in', pendingLabel: 'Signing in…',
       }}
-      footer={<>Need an account? <Link to="/signup">Sign up</Link></>}
     />
   )
 }
@@ -188,14 +216,14 @@ export function SignUp() {
 
   return (
     <AuthScreen
+      isNew
       title="Create your account"
       intro={guestIsReady() ? 'Your answers are kept. One last step to get your week.' : 'Then answer a few questions to get your week.'}
       form={{
         email, setEmail, password, setPassword, error, info, pending, googlePending,
         onSubmit: handleSubmit, onGoogle: handleGoogle,
-        passwordAutoComplete: 'new-password', passwordMinLength: 6, submitLabel: 'Sign up', pendingLabel: 'Creating account…',
+        passwordAutoComplete: 'new-password', passwordMinLength: 6, submitLabel: 'Create account', pendingLabel: 'Creating account…',
       }}
-      footer={<>Already have an account? <Link to="/login">Sign in</Link></>}
     />
   )
 }

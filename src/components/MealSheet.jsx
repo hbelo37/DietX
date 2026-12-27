@@ -18,7 +18,7 @@ function difference(from, to) {
   ].filter(Boolean).join(', ')
 }
 
-export default function MealSheet({ day, meal, why = [], others, working, disabled, error, note, moves = [], onClose, onAsk, asks, onRecipe, onUse, onSwap, onMore, onPick, onMove, onOut, onBack }) {
+export default function MealSheet({ day, meal, why = [], others, working, disabled, error, note, moves = [], onClose, onAsk, asks, onCoach, onRecipe, onUse, onSwap, onMore, onPick, onMove, onOut, onBack }) {
   const ref = useRef(null)
   useEffect(() => {
     const dialog = ref.current
@@ -105,6 +105,8 @@ export default function MealSheet({ day, meal, why = [], others, working, disabl
                 {meal.tip && <p className="muted tip">{meal.tip}</p>}
               </section>
             ) : (others || working === 'others') && meal.ingredients.length > 0 && <button type="button" className="btn btn-quiet wide" disabled={disabled} onClick={onRecipe}>{working === 'recipe' ? 'Writing the recipe…' : 'Get the recipe'}</button>}
+
+            {onCoach && <button type="button" className="coach-line" onClick={onCoach}><Icon name="say" /><span>Cooking this? Ask your coach</span><Icon name="next" /></button>}
 
             {(moves.length > 1 || onOut) && (
               <section>

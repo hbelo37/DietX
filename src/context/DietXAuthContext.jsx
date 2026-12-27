@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, useEffect } from 'react'
 import { supabase } from '../lib/dietx-supabase'
 import { clearDraft } from '../lib/draft'
+import { forgetTalk } from '../lib/talk'
 
 const AuthContext = createContext()
 
@@ -139,6 +140,7 @@ export function AuthProvider({ children }) {
       signInWithGoogle,
       signOut: () => {
         clearDraft()
+        forgetTalk()
         return supabase.auth.signOut()
       },
       savePreferences,

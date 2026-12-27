@@ -9,9 +9,10 @@ import Insights, { GoalCard } from '../components/Insights'
 import MealSheet from '../components/MealSheet'
 import WeekNotes from '../components/WeekNotes'
 import { AppShell, Icon, Sheet } from '../components/ui'
+import { useCoach } from '../context/CoachContext'
 import { quickChange, quickMealChange } from '../lib/changes'
 import { writeWeek } from '../lib/makePlan'
-import { averageTotals, cleanPlan, nextMeal } from '../lib/nutrition'
+import { averageTotals, cleanPlan, cookingSteps, nextMeal } from '../lib/nutrition'
 import { dateOf, groceriesOf, tradeDays, weekCount, weekOf, whereIsToday, withDays, withMeal } from '../lib/plan'
 import { useTicks } from '../lib/ticks'
 import { askForChange, askForMeal, findOthers, writeRecipe } from '../lib/regenerateMeal'
@@ -53,6 +54,7 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
   const [asking, setAsking] = useState(false)
   const [tried, toggleTried] = useTicks(planId, 'tried')
   const navigate = useNavigate()
+  const coach = useCoach()
   const [open, setOpen] = useState(null)
   const [others, setOthers] = useState({})
   const [hits, setHits] = useState([])
@@ -138,23 +140,47 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
     }
   }
 
+  // Puts an answer about one week into the plan. Returns a way back, or nothing when it changed nothing.
+  const applyAnswer = (answer, dietary, at) => {
+    const known = dietary?.dislikedFoods ?? []
+    const added = (answer.leaveOut ?? []).filter(food => !known.some(x => x.toLowerCase() === food.toLowerCase()))
+    if (answer.changed.length === 0 && added.length === 0) return undefined
+    const nextPlan = { ...withDays(plan, at * 7, answer.days), ...(dietary && { dietary: { ...dietary, dislikedFoods: [...known, ...added] } }) }
+    setOthers({})
+    setAsking(false)
+    return replacePlan(nextPlan, answer.say, answer.changed.map(key => { const [d, m] = key.split('-').map(Number); return `${at * 7 + d}-${m}` }))
+  }
+
   // `allow` is a food they normally leave out but asked to try once.
   const handleAsk = (request, { week: at = week, allow } = {}) => {
     const days = weekOf(plan, at)
-    const apply = (answer, dietary) => {
-      const known = dietary?.dislikedFoods ?? []
-      const added = (answer.leaveOut ?? []).filter(food => !known.some(x => x.toLowerCase() === food.toLowerCase()))
-      const nextPlan = { ...withDays(plan, at * 7, answer.days), ...(dietary && { dietary: { ...dietary, dislikedFoods: [...known, ...added] } }) }
-      if (answer.changed.length === 0 && added.length === 0) return showToast(answer.say)
-      setOthers({})
-      setAsking(false)
-      replacePlan(nextPlan, answer.say, answer.changed.map(key => { const [d, m] = key.split('-').map(Number); return `${at * 7 + d}-${m}` }))
-    }
+    const apply = (answer, dietary) => { if (!applyAnswer(answer, dietary, at)) showToast(answer.say) }
     setToast(null)
     const quick = quickChange(request, days)
     if (quick) return apply(quick, plan.dietary)
     withDietary((dietary) => run('ask', async () => apply(await askForChange(request, days, allow ? { ...dietary, dislikedFoods: (dietary.dislikedFoods ?? []).filter(food => food.toLowerCase() !== allow) } : dietary), dietary)))
   }
+
+  // What the coach can see and do while this plan is on screen
+  const coachWeek = view === 'today' ? Math.floor(dayIndex / 7) : week
+  useEffect(() => {
+    const days = weekOf(plan, coachWeek)
+    if (days.length === 0) return undefined
+    coach.page.current = {
+      about: { days: days.map(({ day, meals }) => ({ day, meals: meals.map(({ type, name, calories, protein, out }) => ({ type, name, calories, protein, out })) })), dietary: plan.dietary, target: plan.target },
+      goals: plan.asks?.goals,
+      tomorrow: days[now.index % 7 + 1]?.day,
+      isSimple: (text) => Boolean(quickChange(text, days)),
+      change: async (request) => {
+        const quick = quickChange(request, days)
+        if (!quick && !plan.dietary) return { say: 'This plan was saved without your allergies, so I can’t change it safely yet. Tap Swap on any meal and tell us once, then ask me again.' }
+        if (stored === 'saving' || working !== '') return { say: 'Your plan is still saving. Ask me again in a moment.' }
+        const answer = quick ?? await askForChange(request, days, plan.dietary)
+        return { say: answer.say, undo: applyAnswer(answer, plan.dietary, coachWeek) }
+      },
+    }
+    return () => { coach.page.current = null }
+  })
 
   // Opens a meal with other dishes ready to choose. `more` asks for different ones.
   const handleSwap = (day, m, more) => {
@@ -316,6 +342,7 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
           ? <p className="ended">Your next week isn’t planned yet. <button type="button" onClick={() => { setWeek(Math.floor(plan.days.length / 7)); goTo('/week') }}>Plan it now</button></p>
           : <p className="ended">This plan has ended. <Link to="/onboarding">Plan the next one</Link></p>)}
         {isFirst && !tried.includes('hidden') && steps.some(step => !step.done) && <GettingStarted steps={steps} onHide={() => tryOut('hidden')} />}
+        <button type="button" className="coach-line" onClick={() => coach.open()}><Icon name="say" /><span>Ask your coach anything</span><small>“I’m hungry between meals”</small><Icon name="mic" /></button>
         <GoalCard plan={plan} />
         <h2 className="part">{dayIndex === todayIndex ? 'Today’s meals' : `${plan.days[dayIndex].day}’s meals`}</h2>
         <DayView days={dayDays} first={first} index={dayIndex} today={todayIndex} next={next} dates={dates} goal={goal} hits={hits} disabled={busy} onPick={(i) => { setHits([]); setDayIndex(i) }} onOpen={show} onSwap={handleSwap}>
@@ -400,7 +427,7 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
       {meal && (
         <MealSheet
           key={`${open.day}-${open.meal}`} day={weekdayOf(open.day)} meal={meal} why={whyThisMeal(plan, open.day, open.meal)} others={others[`${open.day}-${open.meal}`]}
-          working={working} disabled={busy} error={sheetError} note={note} onAsk={handleMealAsk} onClose={close} onRecipe={handleRecipe} onUse={handleUse} onSwap={() => handleSwap(open.day, open.meal)} onMore={() => handleSwap(open.day, open.meal, true)} onPick={handlePick}
+          working={working} disabled={busy} error={sheetError} note={note} onAsk={handleMealAsk} onCoach={() => coach.open({ meal: { ...meal, day: weekdayOf(open.day), steps: cookingSteps(meal) } })} onClose={close} onRecipe={handleRecipe} onUse={handleUse} onSwap={() => handleSwap(open.day, open.meal)} onMore={() => handleSwap(open.day, open.meal, true)} onPick={handlePick}
           moves={weekOf(plan, Math.floor(open.day / 7)).flatMap((day, i) => { const go = Math.floor(open.day / 7) * 7 + i; return day.meals[open.meal]?.type === meal.type ? [{ name: day.day, label: String(day.day).slice(0, 3), here: go === open.day, go }] : [] })}
           onMove={(to) => handleTrade(open.day, to, open.meal)} onOut={() => handleOut(true)} onBack={() => handleOut(false)}
         />

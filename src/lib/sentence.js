@@ -2,6 +2,7 @@
 const DIETS = [['vegan', /\bvegan\b/], ['vegetarian', /\bveg(?:etarian|gie)?\b/], ['keto', /\bketo\b/], ['paleo', /\bpaleo\b/], ['mediterranean', /\bmediterranean\b/]]
 const GOALS = [['lose', /\b(?:lose|losing|loss|cut|cutting)\b/], ['muscle', /\b(?:muscle|bulk|bulking)\b/]]
 const ALLERGIES = { gluten: 'Gluten', dairy: 'Dairy', milk: 'Dairy', lactose: 'Dairy', nut: 'Nuts', peanut: 'Nuts', soy: 'Soy', soya: 'Soy', egg: 'Eggs', shellfish: 'Shellfish', prawn: 'Shellfish', shrimp: 'Shellfish', fish: 'Fish', sesame: 'Sesame', corn: 'Corn', wheat: 'Wheat' }
+export const allergyOf = (word) => ALLERGIES[word] ?? ALLERGIES[word.replace(/s$/, '')]
 export const LENGTHS = [3, 7, 14, 28]
 // Up to a week can be any number of days. Longer plans come in whole weeks.
 const lengthFor = (days) => (days <= 7 ? Math.max(days, 1) : days <= 17 ? 14 : 28)
@@ -38,9 +39,8 @@ export function readSentence(sentence) {
   const avoid = [...text.matchAll(/\b(?:no|without|avoid|allergic to|hate)\s+([a-z]+(?:(?:\s*,\s*|\s+(?:and|or)\s+)(?:no\s+)?[a-z]+)*)/g)]
     .flatMap(([, words]) => words.split(/\s*,\s*|\s+(?:and|or)\s+/)).map((word) => word.replace(/^no\s+/, '').trim())
     .filter((word) => word.length > 2 && !/^(?:vegan|vegetarian|keto|paleo|mediterranean|cooking|lose|gain|restrictions?|allerg\w+|one|two|three|four)$/.test(word))
-  const known = (word) => ALLERGIES[word] ?? ALLERGIES[word.replace(/s$/, '')]
-  const allergies = [...new Set(avoid.map(known).filter(Boolean))]
-  const disliked = avoid.filter((word) => !known(word)).map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+  const allergies = [...new Set(avoid.map(allergyOf).filter(Boolean))]
+  const disliked = avoid.filter((word) => !allergyOf(word)).map((word) => word.charAt(0).toUpperCase() + word.slice(1))
   if (allergies.length > 0) found.allergies = allergies
   if (disliked.length > 0) found.dislikedFoods = disliked
   return found

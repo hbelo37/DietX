@@ -30,14 +30,17 @@ async function requireUser(req) {
   if (!response.ok) throw new HttpError(503, 'Could not check your sign-in. Please try again.')
 }
 
-export async function callGroq(options, tooLongMessage = 'The AI response was cut off. Please try again.') {
+function groqKey() {
   // VITE_GROQ_API_KEY is only a fallback for the old setup. Vercel should define GROQ_API_KEY.
   const apiKey = (process.env.GROQ_API_KEY || process.env.VITE_GROQ_API_KEY)?.trim()
   if (!apiKey) throw new HttpError(500, 'Missing GROQ_API_KEY on server')
+  return apiKey
+}
 
+export async function callGroq(options, tooLongMessage = 'The AI response was cut off. Please try again.') {
   const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${groqKey()}` },
     body: JSON.stringify({ model: GROQ_MODEL, reasoning_effort: 'low', response_format: { type: 'json_object' }, ...options }),
   })
   const data = await response.json().catch(() => null)
@@ -61,6 +64,23 @@ export async function callGroq(options, tooLongMessage = 'The AI response was cu
   if (choice?.finish_reason === 'length') throw new HttpError(502, tooLongMessage)
   if (!choice?.message?.content) throw new HttpError(502, 'Empty response from AI')
   return choice.message.content
+}
+
+// Turns a short recording into text.
+export async function transcribe(audio, type) {
+  const form = new FormData()
+  form.append('file', new Blob([audio], { type }), `voice.${/mp4|aac|m4a/.test(type) ? 'm4a' : /ogg/.test(type) ? 'ogg' : 'webm'}`)
+  form.append('model', 'whisper-large-v3-turbo')
+  form.append('temperature', '0')
+  form.append('prompt', 'Talking to a food coach about meals: paneer, dal, roti, rajma, kcal, protein, carbs.')
+  const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${groqKey()}` }, body: form })
+  const data = await response.json().catch(() => null)
+  if (!response.ok) {
+    console.error('Groq voice error:', response.status, data?.error?.message)
+    if (response.status === 429) throw new HttpError(429, 'Voice is busy right now. Please type it, or try again in a minute.')
+    throw new HttpError(502, 'We could not understand that recording. Please try again, or type it.')
+  }
+  return String(data?.text ?? '').trim()
 }
 
 // Thrown when the AI's answer can't be used, so asking again may help.

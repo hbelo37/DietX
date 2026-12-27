@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import Art from '../components/Art'
 import Ask from '../components/Ask'
+import CoachTalk from '../components/CoachTalk'
 import Demo from '../components/Demo'
 import DishPlay from '../components/DishPlay'
 import GoalDays from '../components/GoalDays'
@@ -8,11 +9,14 @@ import { Totals } from '../components/DayView'
 import { Icon, Logo } from '../components/ui'
 import { readDraft, writeDraft } from '../lib/draft'
 import { example } from '../lib/example'
+import { dayTotals } from '../lib/nutrition'
 import { groceriesOf } from '../lib/plan'
 import { readSentence } from '../lib/sentence'
 import { whyThisMeal } from '../lib/why'
 
-const promises = ['No food diary to fill in', 'Plans around your allergies', 'Bring your own macros']
+const TODAY = 1
+const today = example.days[TODAY]
+const todayTotals = dayTotals(today)
 
 const chores = [
   ['Work out your calories and macros', 'Set from your body and goal, or type your own'],
@@ -24,6 +28,7 @@ const chores = [
 const questions = [
   ['Do I need an account?', 'Not to answer the questions. You create one at the end, so your plan can be made and kept.'],
   ['I already know my macros. Can I just enter them?', 'Yes. Enter your protein, carbs and fat and skip the questions about your body. If you only know calories and protein, we fill in the rest.'],
+  ['What can the coach do?', 'Answer questions about food, cooking, training and habits, and change your plan when you ask. It is AI, so it can be wrong, and it does not replace a doctor or dietitian.'],
   ['Do I have to log what I eat?', 'No. DietX plans ahead, so there is no diary to keep. You open it to see what to cook and what to buy.'],
   ['How long can a plan be?', 'Three days, one, two or four weeks. Longer plans are written a week at a time, and you can add a week whenever you like.'],
   ['What if I don’t like a meal?', 'Tap Swap for three other dishes, or open the meal and say what to change, like “use tofu” or “make it quicker”. Your grocery list follows.'],
@@ -49,21 +54,24 @@ export default function Landing() {
     <div className="landing">
       <header className="bar">
         <Logo to="/" />
-        <nav className="nav nav-site" aria-label="Primary"><a href="#example">Product</a><a href="#how">How it works</a><a href="#who">Who it’s for</a><a href="#questions">Questions</a></nav>
+        <nav className="nav nav-site" aria-label="Primary"><a href="#how">How it works</a><a href="#coach">Coach</a><a href="#example">Example</a><a href="#who">Who it’s for</a><a href="#questions">Questions</a></nav>
         <div className="bar-actions"><Link to="/login" className="text-link">Sign in</Link><Link to="/onboarding" className="btn btn-small">Get started</Link></div>
       </header>
       <main>
         <section className="hero">
-          <h1>Stop wondering what to eat</h1>
-          <p>DietX plans your meals around your goal, your allergies and the food you love. You get the week, the recipes and one grocery list.</p>
-          <Ask id="start" label="2,200 kcal, 180g protein" button="Plan it" onAsk={start} examples={['Lose weight, no dairy', '1,800 kcal, vegetarian, 1 week', 'Vegan, no mushrooms, 3 days']} />
-          <p className="hero-or">Not sure yet? <Link to="/onboarding">Answer a few questions</Link> or <a href="#example">try the example</a>.</p>
-          <ul className="promises">{promises.map((promise) => <li key={promise}><Icon name="check" />{promise}</li>)}</ul>
-        </section>
-
-        <section className="show" id="example" aria-label="Example plan">
-          <Demo />
-          <p className="muted">This is the real product on an example week. Swap a meal, ask for a change or open the groceries.</p>
+          <div>
+            <h1>Stop wondering what to eat</h1>
+            <p>A coach that plans your meals around your goal, your allergies and the food you love, then stays with you through the week.</p>
+            <Ask id="start" label="2,200 kcal, 180g protein" button="Plan it" onAsk={start} examples={['Lose weight, no dairy', 'Vegan, 1 week']} />
+            <p className="hero-or">Not sure yet? <Link to="/onboarding?chat=1">Talk it through with the coach</Link></p>
+          </div>
+          <div className="hero-day" role="img" aria-label="An example: someone asks for a high protein vegetarian day, and the coach plans it.">
+            <p className="me">Something with paneer, and plenty of protein</p>
+            <div className="card">
+              <p>Here’s your {today.day}. {todayTotals.calories.toLocaleString('en-US')} kcal, with {todayTotals.protein}g of protein.</p>
+              <ul>{today.meals.map((meal) => <li key={meal.type}><Art meal={meal} /><span><small className="cap">{meal.type.toLowerCase()}</small><b>{meal.name}</b></span></li>)}</ul>
+            </div>
+          </div>
         </section>
 
         <section className="light"><div className="block split">
@@ -103,6 +111,20 @@ export default function Landing() {
           <DishPlay />
         </section>
 
+        <section className="block coach-block" id="coach">
+          <div>
+            <h2>A coach for everything in between</h2>
+            <p className="muted">Hungry at four? Missing an ingredient with the pan already hot? Ask, by typing or out loud. Your coach knows your plan, and can change it for you.</p>
+          </div>
+          <CoachTalk />
+        </section>
+
+        <section className="show" id="example" aria-label="Example plan">
+          <h2>Look around an example week</h2>
+          <Demo />
+          <p className="muted">This is the real product. Swap a meal, ask for a change or open the groceries.</p>
+        </section>
+
         <section className="block goals-block" id="who">
           <h2>See a day made for you</h2>
           <p className="muted">Pick what matters and look at a full day of food.</p>
@@ -125,7 +147,7 @@ export default function Landing() {
       <footer className="site-foot">
         <div><Logo to="/" /><p>Meal plans built around you.</p></div>
         <nav aria-label="Footer">
-          <a href="#example">Product</a><a href="#how">How it works</a><a href="#who">Who it’s for</a><a href="#questions">Questions</a><Link to="/login">Sign in</Link><Link to="/signup">Create an account</Link>
+          <a href="#how">How it works</a><a href="#coach">Coach</a><a href="#example">Example</a><a href="#who">Who it’s for</a><a href="#questions">Questions</a><Link to="/login">Sign in</Link><Link to="/signup">Create an account</Link>
         </nav>
         <p>© {new Date().getFullYear()} DietX. Meal ideas, not medical advice.</p>
       </footer>

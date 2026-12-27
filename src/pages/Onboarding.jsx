@@ -5,73 +5,16 @@ import { readDraft, writeDraft } from '../lib/draft.js'
 import { createPlan } from '../lib/makePlan.js'
 import { fillMacros, LENGTHS, readSentence } from '../lib/sentence.js'
 import { dailyTarget } from '../lib/target.js'
+import { activities, allergies, bodyFields, caloriesOf, conditions, diets, extras, fullProfile, goals, LAST, lengthName, lengths, missing, same } from '../lib/answers.js'
 import Ask from '../components/Ask'
 import { BoardShape } from '../components/Board'
 import FoodInput from '../components/FoodInput'
+import PlanChat from '../components/PlanChat'
 import { Icon, Notice, Pill } from '../components/ui'
 import MealPlan from './MealPlan'
 
 const indianFoods = ['Paneer', 'Dal', 'Roti', 'Biryani', 'Rajma', 'Chole', 'Idli', 'Dosa', 'Sambar', 'Poha', 'Upma', 'Khichdi', 'Palak Paneer', 'Butter Chicken', 'Tandoori Chicken', 'Methi', 'Bhindi', 'Moong Dal', 'Chana', 'Paratha']
 const westernFoods = ['Chicken', 'Salmon', 'Eggs', 'Oats', 'Broccoli', 'Avocado', 'Rice', 'Pasta', 'Greek Yogurt', 'Quinoa']
-const same = (names) => names.map(name => [name, name])
-
-const goals = [['lose', 'Lose weight'], ['muscle', 'Gain muscle'], ['maintain', 'Maintain weight'], ['healthy', 'Eat healthier'], ['energy', 'More energy']]
-const activities = [['sedentary', 'Barely exercise'], ['lightly', 'Exercise 1 to 2 times'], ['moderately', 'Exercise 3 to 4 times'], ['very', 'Exercise 5 or more times']]
-const diets = [['none', 'Everything'], ['vegetarian', 'Vegetarian'], ['vegan', 'Vegan'], ['keto', 'Keto'], ['paleo', 'Paleo'], ['mediterranean', 'Mediterranean']]
-const allergies = [['None', 'No allergies'], ...same(['Gluten', 'Dairy', 'Nuts', 'Soy', 'Eggs', 'Shellfish', 'Fish', 'Sesame', 'Corn', 'Wheat'])]
-const conditions = ['Diabetes', 'High blood pressure', 'High cholesterol', 'PCOS', 'IBS', 'Thyroid issues', 'Heart disease', 'Kidney disease', 'Pregnant', 'Breastfeeding']
-const lengths = { 3: ['3 days', 'A quick start'], 7: ['1 week', 'One shop'], 14: ['2 weeks', 'Two shops'], 28: ['4 weeks', 'Four shops'] }
-const lengthName = (days) => lengths[days]?.[0] ?? `${days} ${days === 1 ? 'day' : 'days'}`
-const LAST = 4
-
-// Already filled in with a common answer, and changed on the last screen only by people who want to.
-const extras = [
-  { key: 'mealsPerDay', short: 'Meals a day', start: '3', options: same(['2', '3', '4', '5']) },
-  { key: 'cookingTime', short: 'Time to cook a meal', start: '30', options: [['15', '15 min'], ['30', '30 min'], ['60', '1 hour'], ['60+', 'Longer']] },
-  { key: 'budget', short: 'Grocery budget', start: 'moderate', options: [['budget', 'Low'], ['moderate', 'Medium'], ['nolimit', 'No limit']] },
-]
-
-const caloriesOf = ({ protein, carbs, fat } = {}) => (Number(protein) || 0) * 4 + (Number(carbs) || 0) * 4 + (Number(fat) || 0) * 9
-
-// What is sent to the AI and saved: every question answered, with "None" left out of lists.
-function fullProfile({ way, macros, ...rest }) {
-  const answers = { ...rest, length: undefined }
-  const real = (list) => (list ?? []).filter(x => x !== 'None')
-  return {
-    ...Object.fromEntries(extras.map(({ key, start }) => [key, start])),
-    ...Object.fromEntries(Object.entries(answers).filter(([, value]) => value)),
-    allergies: real(answers.allergies),
-    conditions: real(answers.conditions),
-    ...(way === 'macros' && { macros }),
-  }
-}
-
-const bodyFields = [['age', 'Age', 'years', 13, 100], ['height', 'Height', 'cm', 100, 230], ['weight', 'Weight', 'kg', 30, 250]]
-
-// What is still missing on a screen, or '' when it is done
-function missing(step, answers) {
-  if (step === 1) return answers.way ? '' : 'Choose how to start'
-  if (step === 2 && answers.way === 'macros') {
-    const { protein, carbs, fat } = answers.macros ?? {}
-    if (![protein, carbs, fat].every(x => Number(x) >= 0 && x !== '' && x != null)) return 'Enter your protein, carbs and fat'
-    const calories = caloriesOf(answers.macros)
-    if (calories < 1000) return 'That is under 1,000 kcal a day, which is too little for us to plan. Please check your numbers.'
-    return calories > 7000 ? 'That is over 7,000 kcal a day. Please check your numbers.' : ''
-  }
-  if (step === 2) {
-    if (!answers.goals?.length) return 'Choose at least one goal'
-    if (!answers.gender) return 'Choose your gender'
-    const wrong = bodyFields.find(([key, , , min, max]) => !(Number(answers[key]) >= min && Number(answers[key]) <= max))
-    if (wrong) return `Enter your ${wrong[0]}, between ${wrong[3]} and ${wrong[4]} ${wrong[2]}`
-    return answers.activity ? '' : 'Choose how much you exercise'
-  }
-  if (step === 3) {
-    if (!answers.dietType) return 'Choose what you eat'
-    return answers.allergies?.length ? '' : 'Choose your allergies, or "No allergies"'
-  }
-  return ''
-}
-
 // Numbers someone typed themselves. The account's answers have no place for them, so they are kept on this device.
 const NUMBERS = 'dietx-macros'
 const rememberNumbers = (userId, { way, macros }) => {
@@ -243,6 +186,9 @@ export default function Onboarding() {
   const step = Math.min(Math.max(Number(requested) || LAST, 1), firstOpen(answers))
   const editing = params.has('edit')
   const showPlan = requested === 'plan' && draft.plan
+  const chatting = params.has('chat') && !showPlan
+  // With every question answered, or answers from last time, the lists have been seen before.
+  const settled = remembered || (firstOpen(answers) === LAST && answers.notes != null)
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -250,8 +196,8 @@ export default function Onboarding() {
 
   // Put the screen in the address, so that answering it doesn't move the page on by itself.
   useEffect(() => {
-    if (!loading && !showPlan && requested !== String(step)) setParams({ step }, { replace: true })
-  }, [loading, showPlan, requested, step, setParams])
+    if (!loading && !showPlan && !chatting && requested !== String(step)) setParams({ step }, { replace: true })
+  }, [loading, showPlan, chatting, requested, step, setParams])
 
   const goTo = (next, extra) => {
     setError('')
@@ -327,6 +273,19 @@ export default function Onboarding() {
   if (loading) return <p className="empty-note" role="status">Loading your answers…</p>
   if (writing) return <Writing answers={answers} />
 
+  if (chatting) {
+    return (
+      <div className="setup is-chat">
+        <header className="setup-bar">
+          <Link to={user ? '/dashboard' : '/'} className="round" aria-label="Close"><Icon name="close" /></Link>
+          <p>New plan</p>
+          <button type="button" className="text-btn" onClick={() => goTo(firstOpen(answers))}>Step by step</button>
+        </header>
+        <PlanChat answers={answers} update={update} confirmed={settled ? ['allergies', 'conditions'] : []} signedIn={Boolean(user)} remembered={remembered} error={error} onMake={generate} onDetails={() => goTo(LAST)} />
+      </div>
+    )
+  }
+
   const profile = fullProfile(answers)
   const target = step === LAST ? dailyTarget(profile) : null
   const nameOf = (options, id) => options.find(([value]) => value === id)?.[1]
@@ -337,6 +296,7 @@ export default function Onboarding() {
       <header className="setup-bar">
         {step > 1 ? <button type="button" className="round" aria-label="Back" onClick={back}><Icon name="back" /></button> : <Link to={user ? '/dashboard' : '/'} className="round" aria-label="Close"><Icon name="close" /></Link>}
         <div className="progress" role="progressbar" aria-label="Progress" aria-valuemin={1} aria-valuemax={LAST} aria-valuenow={step}>{Array.from({ length: LAST }, (_, i) => <i key={i} className={i < step ? 'is-done' : ''} />)}</div>
+        {step > 1 && <button type="button" className="text-btn" onClick={() => setParams({ chat: 1 })}>Chat instead</button>}
       </header>
       <main key={step} className="setup-main">
         {step === 1 && (
@@ -345,6 +305,7 @@ export default function Onboarding() {
             <Ask id="sentence" label="2,200 kcal, 180g protein, vegetarian" button="Go" clear={false} onAsk={handleSentence} />
             <Notice>{error}</Notice>
             <p className="or-line">or choose one</p>
+            <button type="button" className="way-chat" onClick={() => { setError(''); setParams({ chat: 1 }) }}><Icon name="say" /><span><b>Talk it through with the coach</b><small>Answer in your own words, a question at a time.</small></span><Icon name="next" /></button>
             <div className="ways">
               <button type="button" onClick={() => start('body')}><b>Work it out for me</b><span>A few details about you, and we set your daily target.</span></button>
               <button type="button" onClick={() => start('macros')}><b>I know my macros</b><span>Enter your protein, carbs and fat. We won’t ask about your body.</span></button>

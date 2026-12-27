@@ -6,6 +6,7 @@ import SavedMealPlans from './pages/SavedMealPlans'
 import Dashboard from './pages/DietXDashboard'
 import { afterSignIn } from './lib/draft'
 import Landing from './pages/Landing'
+import CoachProvider from './components/Coach'
 
 function NotFound() {
   return (
@@ -66,6 +67,7 @@ function Home() {
 
 export default function DietXApp() {
   return (
+    <CoachProvider>
     <Routes>
       {/* Auth Routes */}
       <Route path="/login" element={<Login />} />
@@ -105,5 +107,6 @@ export default function DietXApp() {
       <Route path="/" element={<Home />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </CoachProvider>
   )
 }
