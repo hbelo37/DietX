@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { goalOf, insightsOf, lovedIn, quickGoals, worthTrying } from './insights.js'
+import { goalOf, highlightsOf, insightsOf, lovedIn, quickGoals, worthTrying } from './insights.js'
 import { sampleWeek } from './sampleWeek.js'
 
 const plan = (dietary = {}, asks = {}) => ({ days: sampleWeek, listFromMeals: true, target: { calories: 1250, protein: 100, carbs: 120, fat: 40 }, dietary: { allergies: [], conditions: [], ...dietary }, asks })
@@ -29,4 +29,15 @@ test('a disliked food is only suggested when it is safe', () => {
 test('exercise is not suggested to someone with a health condition', () => {
   assert.ok(quickGoals(plan({}, { goals: ['lose'] }), 0).some((x) => /walk/.test(x)))
   assert.ok(!quickGoals(plan({ conditions: ['Pregnant'] }, { goals: ['lose', 'muscle'] }), 0).some((x) => /walk|strength/.test(x)))
+})
+
+test('highlights point at the right meals', () => {
+  const meal = (prepTime, protein, name, out) => ({ prepTime, protein, ingredients: [{ name }, { name: 'Onion' }], out })
+  const days = [{ meals: [meal('10 min', 35, 'Paneer'), meal('30 min', 12, 'paneer')] }, { meals: [meal('15 min', 8, 'Paneer'), meal('5 min', 40, 'Rice', true), meal('40 min', 9, 'Rice')] }]
+  assert.deepEqual(highlightsOf(days), [
+    { label: 'ready in 15 min', at: ['0-0', '1-0'] },
+    { label: 'with 30g+ protein', at: ['0-0'] },
+    { label: 'with paneer', at: ['0-0', '0-1', '1-0'] },
+  ])
+  assert.deepEqual(highlightsOf([]), [])
 })

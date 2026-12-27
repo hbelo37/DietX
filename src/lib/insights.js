@@ -2,6 +2,7 @@ import { findAllergens } from '../../api/_lib/allergens.js'
 import { averageTotals } from './nutrition.js'
 import { prepOf, weekOf } from './plan.js'
 import { dailyTarget } from './target.js'
+import { EVERYDAY } from './why.js'
 
 // Everything here is worked out from someone's own plan and answers, so it is true for them.
 const lower = (value) => String(value ?? '').toLowerCase()
@@ -51,6 +52,21 @@ export function insightsOf(plan, week) {
   const [top] = Object.entries(types).sort((a, b) => b[1] - a[1])
   if (protein > 0) facts.push([`${Math.round((top[1] / protein) * 100)}%`, `of your protein comes from ${top[0]}, so that is the meal not to skip`])
   return facts
+}
+
+// Groups of meals worth finding in a week. A group is left out when it holds nothing, or everything.
+export function highlightsOf(days) {
+  const meals = days.flatMap((day, d) => day.meals.map((meal, m) => ({ meal, at: `${d}-${m}` }))).filter(({ meal }) => !meal.out)
+  const group = (label, test) => ({ label, at: meals.filter(({ meal }) => test(meal)).map(({ at }) => at) })
+  const protein = meals.some(({ meal }) => meal.protein >= 30) ? 30 : 20
+  const uses = {}
+  meals.forEach(({ meal }) => new Set(meal.ingredients.map((x) => lower(x.name))).forEach((name) => { if (name && !EVERYDAY.test(name) && !/tomato|flour|atta|cucumber/.test(name)) uses[name] = (uses[name] ?? 0) + 1 }))
+  const [common] = Object.entries(uses).sort((a, b) => b[1] - a[1])
+  return [
+    group('ready in 15 min', (meal) => minutesOf(meal) > 0 && minutesOf(meal) <= 15),
+    group(`with ${protein}g+ protein`, (meal) => meal.protein >= protein),
+    ...(common?.[1] >= 3 ? [group(`with ${common[0]}`, (meal) => meal.ingredients.some((x) => lower(x.name) === common[0]))] : []),
+  ].filter(({ at }) => at.length > 0 && at.length < meals.length)
 }
 
 // Foods people often dislike that are worth another go, and an easier way to have them.

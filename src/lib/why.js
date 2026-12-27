@@ -1,7 +1,7 @@
 import { dayTotals } from './nutrition.js'
 
 const lower = (value) => String(value ?? '').toLowerCase()
-const EVERYDAY = /\b(oil|ghee|salt|pepper|onions?|garlic|ginger|lemons?|limes?|water|spices?|masala|chill?i\w*|coriander|butter|sugar|honey|cumin|turmeric)\b/i
+export const EVERYDAY = /\b(oil|ghee|salt|pepper|onions?|garlic|ginger|lemons?|limes?|water|spices?|masala|chill?i\w*|coriander|butter|sugar|honey|cumin|turmeric)\b/i
 
 // Why a meal is in the plan, worked out from the plan itself so every reason is true.
 export function whyThisMeal(plan, dayIndex, mealIndex) {
