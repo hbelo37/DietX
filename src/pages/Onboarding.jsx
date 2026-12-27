@@ -310,7 +310,9 @@ export default function Onboarding() {
       <MealPlan
         plan={draft.plan}
         planId={draft.planId}
-        title={length === 7 ? 'Your week' : `Your ${lengthName(length)}`}
+        title={`Your ${length === 7 ? 'week' : lengthName(length)} ${length === 7 ? 'is' : 'are'} ready`}
+        intro="Look it over and swap anything you don’t fancy. Then start."
+        onStart={() => navigate('/dashboard')}
         backLabel="Edit my answers"
         onBack={() => goTo(LAST)}
         onStore={async (plan) => {

@@ -1,20 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import Art from '../components/Art'
+import { Link, useNavigate } from 'react-router-dom'
 import Ask from '../components/Ask'
 import Board, { BoardShape } from '../components/Board'
+import DayView from '../components/DayView'
+import GettingStarted from '../components/GettingStarted'
 import Groceries from '../components/Groceries'
+import Insights, { GoalCard } from '../components/Insights'
 import MealSheet from '../components/MealSheet'
 import WeekNotes from '../components/WeekNotes'
 import { AppShell, Icon, Sheet } from '../components/ui'
 import { quickChange } from '../lib/changes'
 import { writeWeek } from '../lib/makePlan'
-import { averageTotals, cleanPlan } from '../lib/nutrition'
-import { dateOf, groceriesOf, tradeDays, upNext, weekCount, weekOf, whereIsToday, withDays, withMeal } from '../lib/plan'
+import { averageTotals, cleanPlan, nextMeal } from '../lib/nutrition'
+import { dateOf, groceriesOf, tradeDays, weekCount, weekOf, whereIsToday, withDays, withMeal } from '../lib/plan'
+import { useTicks } from '../lib/ticks'
 import { askForChange, findOthers, writeRecipe } from '../lib/regenerateMeal'
 import { whyThisMeal } from '../lib/why'
 
 const shortDate = (date) => date?.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+const hello = (hour = new Date().getHours()) => (hour < 5 || hour >= 18 ? 'Good evening' : hour < 12 ? 'Good morning' : 'Good afternoon')
 const DIETS = { vegetarian: 'vegetarian', vegan: 'vegan', keto: 'keto', paleo: 'paleo', mediterranean: 'Mediterranean' }
 
 function AllergySheet({ onSubmit, onClose }) {
@@ -38,32 +42,17 @@ function AllergySheet({ onSubmit, onClose }) {
   )
 }
 
-function UpNext({ plan, onOpen }) {
-  const next = upNext(plan)
-  if (whereIsToday(plan).when === 'after') return <p className="ended">This plan has ended. <Link to="/onboarding">Plan the next one</Link></p>
-  if (!next) return null
-  const meal = plan.days[next.day].meals[next.meal]
-  const minutes = Number.parseInt(meal.prepTime, 10)
-  return (
-    <button type="button" className="next-up" onClick={() => onOpen(next.day, next.meal)}>
-      <Art meal={meal} />
-      <span>
-        <small>{next.label}, {String(meal.type).toLowerCase()}</small>
-        <b>{meal.name}</b>
-        <small>{[minutes > 0 && `${minutes} min`, meal.ingredients.slice(0, 3).map(x => x.name).join(', ')].filter(Boolean).join(' · ')}</small>
-      </span>
-      <Icon name="next" />
-    </button>
-  )
-}
-
-// A plan as a board. With `today` it is the home screen, which also shows what to cook next.
+// A plan and everything you can do with it. At home its parts are pages (`view`); anywhere else they are tabs.
 // `onStore` saves the plan after every change, so nothing depends on remembering to save.
-export default function MealPlan({ plan: initialPlan, planId, today, title = 'Your plan', onBack, backLabel = 'All plans', onStore, onDelete, children }) {
+export default function MealPlan({ plan: initialPlan, planId, view, isFirst, title = 'Your plan', intro, onStart, onBack, backLabel = 'All plans', onStore, onDelete, children }) {
   const [plan, setPlan] = useState(() => cleanPlan(initialPlan))
   const now = whereIsToday(plan)
   const [week, setWeek] = useState(Math.floor(now.index / 7))
   const [tab, setTab] = useState('meals')
+  const [dayIndex, setDayIndex] = useState(now.index)
+  const [asking, setAsking] = useState(false)
+  const [tried, toggleTried] = useTicks(planId, 'tried')
+  const navigate = useNavigate()
   const [open, setOpen] = useState(null)
   const [others, setOthers] = useState({})
   const [hits, setHits] = useState([])
@@ -111,8 +100,12 @@ export default function MealPlan({ plan: initialPlan, planId, today, title = 'Yo
     store(nextPlan)
   }
 
+  // Remembers what a new user has done once, for the getting started list
+  const tryOut = (name) => { if (!tried.includes(name)) toggleTried(name) }
+
   const close = () => { setOpen(null); setSheetError('') }
   const show = (day, meal) => { setSheetError(''); setOpen({ day, meal }) }
+  const goTo = (path) => { navigate(path); window.scrollTo(0, 0) }
   const meal = open && plan.days[open.day]?.meals[open.meal]
   const weekdayOf = (index) => plan.days[index].day
   const placeOf = ({ day, meal: m }) => `${weekdayOf(day)} ${String(plan.days[day].meals[m].type).toLowerCase()}`
@@ -143,31 +136,40 @@ export default function MealPlan({ plan: initialPlan, planId, today, title = 'Yo
     }
   }
 
-  const handleAsk = (request) => {
-    const days = weekOf(plan, week)
+  // `allow` is a food they normally leave out but asked to try once.
+  const handleAsk = (request, { week: at = week, allow } = {}) => {
+    const days = weekOf(plan, at)
     const apply = (answer, dietary) => {
       const known = dietary?.dislikedFoods ?? []
       const added = (answer.leaveOut ?? []).filter(food => !known.some(x => x.toLowerCase() === food.toLowerCase()))
-      const nextPlan = { ...withDays(plan, week * 7, answer.days), ...(dietary && { dietary: { ...dietary, dislikedFoods: [...known, ...added] } }) }
+      const nextPlan = { ...withDays(plan, at * 7, answer.days), ...(dietary && { dietary: { ...dietary, dislikedFoods: [...known, ...added] } }) }
       if (answer.changed.length === 0 && added.length === 0) return showToast(answer.say)
       setOthers({})
-      replacePlan(nextPlan, answer.say, answer.changed.map(key => { const [d, m] = key.split('-').map(Number); return `${week * 7 + d}-${m}` }))
+      setAsking(false)
+      replacePlan(nextPlan, answer.say, answer.changed.map(key => { const [d, m] = key.split('-').map(Number); return `${at * 7 + d}-${m}` }))
     }
     setToast(null)
     const quick = quickChange(request, days)
     if (quick) return apply(quick, plan.dietary)
-    withDietary((dietary) => run('ask', async () => apply(await askForChange(request, days, dietary), dietary)))
+    withDietary((dietary) => run('ask', async () => apply(await askForChange(request, days, allow ? { ...dietary, dislikedFoods: (dietary.dislikedFoods ?? []).filter(food => food.toLowerCase() !== allow) } : dietary), dietary)))
   }
 
-  const handleOthers = () => {
-    const at = open
+  // Opens a meal with other dishes ready to choose. `more` asks for different ones.
+  const handleSwap = (day, m, more) => {
+    const at = { day, meal: m }
+    const key = `${day}-${m}`
+    const seen = others[key]
+    setSheetError('')
+    setOpen(at)
+    if (seen && !more) return
     withDietary((dietary) => {
       setOpen(at)
-      setSheetError('')
+      setOthers(prev => ({ ...prev, [key]: undefined }))
       run('others', async () => {
-        const found = await findOthers(plan.days[at.day].meals[at.meal], dietary, weekOf(plan, Math.floor(at.day / 7)).flatMap(day => day.meals).map(x => x.name))
-        setOthers(prev => ({ ...prev, [`${at.day}-${at.meal}`]: found }))
-      }, setSheetError)
+        const avoid = [...(seen ?? []), ...weekOf(plan, Math.floor(day / 7)).flatMap(x => x.meals)].map(x => x.name)
+        const found = await findOthers(plan.days[day].meals[m], dietary, avoid)
+        setOthers(prev => ({ ...prev, [key]: found }))
+      }, (message) => { setOthers(prev => ({ ...prev, [key]: seen })); setSheetError(message) })
     })
   }
 
@@ -177,6 +179,7 @@ export default function MealPlan({ plan: initialPlan, planId, today, title = 'Yo
     // The old dish joins the ideas, so changing your mind is one tap too.
     setOthers(prev => ({ ...prev, [key]: prev[key].map((x, i) => (i === index ? meal : x)) }))
     replacePlan(withMeal(plan, open.day, open.meal, { ...next, type: meal.type }), `${placeOf(open)} is now ${next.name}`, [key])
+    tryOut('swap')
     close()
   }
 
@@ -188,6 +191,7 @@ export default function MealPlan({ plan: initialPlan, planId, today, title = 'Yo
       const nextPlan = { ...withMeal(plan, open.day, open.meal, { ...meal, ...recipe }), dietary }
       setPlan(nextPlan)
       setOpen(open)
+      tryOut('recipe')
       store(nextPlan)
     }, setSheetError))
   }
@@ -260,42 +264,88 @@ export default function MealPlan({ plan: initialPlan, planId, today, title = 'Yo
   const facts = [average && `About ${average.calories.toLocaleString('en-US')} kcal a day`, DIETS[plan.dietary?.dietType], avoids.length > 0 && `no ${avoids.join(' or ').toLowerCase()}`].filter(Boolean).join(', ')
   const names = days.map(day => day.day)
   const [soon, later] = [names[Math.min(names.length - 1, now.index % 7 + 1)], names[Math.min(names.length - 1, now.index % 7 + 2)]]
+  const goal = plan.target?.calories ? plan.target : null
+  const todayIndex = now.when === 'during' ? now.index : -1
+  const shown = view === 'groceries' ? 'groceries' : tab
+  const unplanned = plan.days.length < (plan.length ?? 0)
+
+  const weekPicker = weeks > 1 && (
+    <div className="weeks" role="group" aria-label="Weeks">
+      {Array.from({ length: weeks }, (_, i) => <button type="button" key={i} className="pill" aria-pressed={week === i} disabled={working === 'week'} onClick={() => { setWeek(i); setHits([]) }}>Week {i + 1}</button>)}
+    </div>
+  )
+
+  const today = () => {
+    const first = Math.floor(dayIndex / 7) * 7
+    const dayDays = weekOf(plan, first / 7)
+    const dates = plan.startsOn && dayDays.map((_, i) => dateOf(plan, first + i))
+    const toBuy = groceriesOf(plan, first / 7).length
+    const next = dayIndex === todayIndex ? nextMeal(plan.days[dayIndex].meals) : -1
+    const steps = [
+      { name: 'Make your plan', text: 'Done, and saved to your account', done: true },
+      { name: 'Swap a meal', text: 'Pick one you don’t fancy and choose another', done: tried.includes('swap'), go: () => goTo('/week') },
+      { name: 'Check your groceries', text: 'Everything for the week in one list', done: tried.includes('groceries'), go: () => { tryOut('groceries'); goTo('/groceries') } },
+      { name: 'Cook something', text: 'Open a meal and get its recipe', done: tried.includes('recipe'), go: () => show(dayIndex, Math.max(next, 0)) },
+    ]
+    return (
+      <>
+        {now.when === 'after' && (unplanned
+          ? <p className="ended">Your next week isn’t planned yet. <button type="button" onClick={() => { setWeek(Math.floor(plan.days.length / 7)); goTo('/week') }}>Plan it now</button></p>
+          : <p className="ended">This plan has ended. <Link to="/onboarding">Plan the next one</Link></p>)}
+        {isFirst && !tried.includes('hidden') && steps.some(step => !step.done) && <GettingStarted steps={steps} onHide={() => tryOut('hidden')} />}
+        <GoalCard plan={plan} />
+        <h2 className="part">{dayIndex === todayIndex ? 'Today’s meals' : `${plan.days[dayIndex].day}’s meals`}</h2>
+        <DayView days={dayDays} first={first} index={dayIndex} today={todayIndex} next={next} dates={dates} goal={goal} hits={hits} disabled={busy} onPick={(i) => { setHits([]); setDayIndex(i) }} onOpen={show} onSwap={handleSwap}>
+          <nav className="side side-links" aria-label="Your plan">
+            <button type="button" onClick={() => { setWeek(first / 7); goTo('/week') }}><Icon name="plans" /><span>See the whole week</span><Icon name="next" /></button>
+            <button type="button" onClick={() => { setWeek(first / 7); tryOut('groceries'); goTo('/groceries') }}><Icon name="basket" /><span>{toBuy > 0 ? `${toBuy} groceries for the week` : 'Groceries'}</span><Icon name="next" /></button>
+          </nav>
+        </DayView>
+        <h2 className="part">Insights and goals</h2>
+        <Insights key={first} plan={plan} week={first / 7} planId={planId} busy={busy} working={working === 'ask'} onTry={(request, allow) => handleAsk(request, { week: first / 7, allow })} />
+      </>
+    )
+  }
+
+  const todayDate = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+  const heading = view === 'today' ? hello() : view === 'groceries' ? 'Groceries' : title.replace(' - ', ' ')
+  const sub = view === 'today' ? todayDate : view === 'groceries' ? 'This list follows every change you make to your meals.' : intro ?? facts
 
   return (
     <AppShell>
       <main className="page">
-        {!today && <button type="button" className="back" onClick={onBack}><Icon name="back" />{backLabel}</button>}
+        {onBack && <button type="button" className="back" onClick={onBack}><Icon name="back" />{backLabel}</button>}
         <div className="plan-head">
           <div>
-            <h1>{title.replace(' - ', ' ')}</h1>
-            {facts && <p className="muted">{facts}</p>}
+            <h1>{heading}</h1>
+            {sub && <p className="muted">{sub}</p>}
           </div>
           <div className="plan-actions">
             {stored === 'no'
               ? <button type="button" className="btn" onClick={() => store(plan)} disabled={busy}>Save plan</button>
               : <span className="saved" role="status">{stored === 'yes' ? 'Saved' : 'Saving…'}</span>}
-            {days.length > 0 && <button type="button" className="btn btn-quiet" onClick={handleExport} disabled={busy}>Export PDF</button>}
+            {(view === 'week' || !view) && days.length > 0 && <button type="button" className="btn btn-quiet" onClick={handleExport} disabled={busy}>Export PDF</button>}
             {/* Older plans don't hold what is needed to write them again. */}
-            {plan.asks && days.length > 0 && <button type="button" className="btn btn-quiet" onClick={() => handleWeek(week)} disabled={busy}>New meals</button>}
+            {(view === 'week' || !view) && plan.asks && days.length > 0 && <button type="button" className="btn btn-quiet" onClick={() => handleWeek(week)} disabled={busy}>New meals</button>}
             {onDelete && <button type="button" className="btn btn-quiet" onClick={() => setDeleting(true)} disabled={busy}>Delete</button>}
+            {onStart && stored === 'yes' && <button type="button" className="btn" onClick={onStart} disabled={busy}>Start my plan<Icon name="next" /></button>}
           </div>
         </div>
 
-        {plan.days.length === 0 ? <p className="empty-note">This plan has no meals in it.</p> : (
+        {plan.days.length === 0 ? <p className="empty-note">This plan has no meals in it.</p> : view === 'today' ? today() : (
           <>
-            {today && <UpNext plan={plan} onOpen={show} />}
-            <div className="plan-bar">
-              <div className="tabs" role="group" aria-label="Show">
-                <button type="button" aria-pressed={tab === 'meals'} onClick={() => setTab('meals')}>Meals</button>
-                <button type="button" aria-pressed={tab === 'groceries'} onClick={() => setTab('groceries')}>Groceries</button>
-              </div>
-              {(weeks > 1 || plan.asks) && plan.days.length % 7 === 0 && (
-                <div className="weeks" role="group" aria-label="Weeks">
-                  {weeks > 1 && Array.from({ length: weeks }, (_, i) => <button type="button" key={i} className="pill" aria-pressed={week === i} disabled={working === 'week'} onClick={() => { setWeek(i); setHits([]) }}>Week {i + 1}</button>)}
-                  {plan.asks && weeks < 5 && plan.days.length === weeks * 7 && <button type="button" className="text-btn" disabled={busy} onClick={() => handleWeek(weeks, { ...plan, length: (weeks + 1) * 7 })}><Icon name="plus" />Add a week</button>}
+            {view === 'groceries' ? weekPicker : (
+              <div className="plan-bar">
+                <div className="views" role="group" aria-label="Show">
+                  {[['meals', 'Meals'], ['overview', 'Overview'], ...(view ? [] : [['groceries', 'Groceries']])].map(([id, name]) => <button type="button" key={id} aria-pressed={tab === id} onClick={() => { setTab(id); if (id === 'groceries') tryOut('groceries') }}>{name}</button>)}
                 </div>
-              )}
-            </div>
+                <div className="plan-tools">
+                  {weekPicker}
+                  {plan.asks && weeks < 5 && plan.days.length === weeks * 7 && <button type="button" className="text-btn" disabled={busy} onClick={() => handleWeek(weeks, { ...plan, length: (weeks + 1) * 7 })}><Icon name="plus" />Add a week</button>}
+                  {tab === 'meals' && days.length > 0 && working !== 'week' && <button type="button" className="btn btn-quiet btn-small" aria-expanded={asking} onClick={() => setAsking(!asking)}><Icon name="say" />Ask for a change</button>}
+                </div>
+              </div>
+            )}
 
             {working === 'week' ? (
               <section className="unwritten" role="status"><BoardShape writing /><h2>Writing your meals</h2><p className="muted">This usually takes 10 to 15 seconds.</p></section>
@@ -304,20 +354,19 @@ export default function MealPlan({ plan: initialPlan, planId, today, title = 'Yo
                 <BoardShape />
                 <h2>Week {week + 1} is ready to plan</h2>
                 <p className="muted">It aims for the same target, with dishes you haven’t just had.</p>
-                <button type="button" className="btn" disabled={busy || plan.days.length < week * 7} onClick={() => handleWeek(week)}>Plan week {week + 1}</button>
+                <button type="button" className="btn" disabled={busy || plan.days.length < week * 7} onClick={() => { if (view === 'groceries') goTo('/week'); handleWeek(week) }}>Plan week {week + 1}</button>
                 {plan.days.length < week * 7 && <p className="muted">Plan the week before it first.</p>}
               </section>
-            ) : tab === 'meals' ? (
+            ) : shown === 'meals' ? (
               <>
-                <Ask id="change" label="Tell us what to change" button="Change" wait="Changing…" busy={busy} onAsk={handleAsk} examples={[`Make ${soon} lighter`, `I’m eating out ${later}`, 'More protein', 'Quicker dinners', 'I have spinach to use up']} />
+                {asking && <Ask id="change" focus label="Tell us what to change" button="Change" wait="Changing…" busy={busy} onAsk={(request) => handleAsk(request)} examples={[`Make ${soon} lighter`, `I’m eating out ${later}`, 'More protein', 'Quicker dinners']} />}
                 <Board
-                  days={days} first={week * 7} goal={plan.target?.calories ? plan.target : null} hits={hits}
-                  today={now.when === 'during' ? now.index : -1} dates={plan.startsOn && days.map((_, i) => shortDate(dateOf(plan, week * 7 + i)))}
-                  onOpen={show} onTrade={handleTrade}
+                  days={days} first={week * 7} goal={goal} hits={hits} disabled={busy} today={todayIndex}
+                  dates={plan.startsOn && days.map((_, i) => shortDate(dateOf(plan, week * 7 + i)))} onOpen={show} onSwap={handleSwap} onTrade={handleTrade}
                 />
-                <WeekNotes plan={plan} week={week} />
               </>
-            ) : groceries.length > 0 ? <Groceries key={week} items={groceries} planId={planId} week={week} /> : <p className="empty-note">This plan has no grocery list.</p>}
+            ) : shown === 'overview' ? <WeekNotes plan={plan} week={week} onOpen={show} />
+              : groceries.length > 0 ? <Groceries key={week} items={groceries} planId={planId} week={week} /> : <p className="empty-note">This plan has no grocery list.</p>}
           </>
         )}
         {children}
@@ -326,7 +375,7 @@ export default function MealPlan({ plan: initialPlan, planId, today, title = 'Yo
       {meal && (
         <MealSheet
           key={`${open.day}-${open.meal}`} day={weekdayOf(open.day)} meal={meal} why={whyThisMeal(plan, open.day, open.meal)} others={others[`${open.day}-${open.meal}`]}
-          working={working} disabled={busy} error={sheetError} onClose={close} onRecipe={handleRecipe} onUse={handleUse} onOthers={handleOthers} onPick={handlePick}
+          working={working} disabled={busy} error={sheetError} onClose={close} onRecipe={handleRecipe} onUse={handleUse} onSwap={() => handleSwap(open.day, open.meal)} onMore={() => handleSwap(open.day, open.meal, true)} onPick={handlePick}
           moves={weekOf(plan, Math.floor(open.day / 7)).flatMap((day, i) => { const go = Math.floor(open.day / 7) * 7 + i; return day.meals[open.meal]?.type === meal.type ? [{ name: day.day, label: String(day.day).slice(0, 3), here: go === open.day, go }] : [] })}
           onMove={(to) => handleTrade(open.day, to, open.meal)} onOut={() => handleOut(true)} onBack={() => handleOut(false)}
         />

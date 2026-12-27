@@ -1,5 +1,4 @@
 import { addUp, swapGroceries } from './groceries.js'
-import { nextMeal } from './nutrition.js'
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const key = (date) => date.toLocaleDateString('en-CA')
@@ -23,17 +22,6 @@ export function whereIsToday(plan, now = new Date()) {
   const index = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - dateFrom(plan.startsOn, 0)) / 86400000)
   if (index < 0) return { when: 'before', index: 0 }
   return index < plan.days.length ? { when: 'during', index } : { when: 'after', index: 0 }
-}
-
-// The next thing to cook, today or tomorrow
-export function upNext(plan) {
-  const { when, index } = whereIsToday(plan)
-  if (when === 'after') return null
-  const at = when === 'during' ? nextMeal(plan.days[index].meals) : 0
-  if (at >= 0 && plan.days[index]?.meals[at] && !plan.days[index].meals[at].out) return { day: index, meal: at, label: when === 'during' ? 'Up next' : 'First meal' }
-  const tomorrow = plan.startsOn ? index + 1 : (index + 1) % plan.days.length
-  const first = plan.days[tomorrow]?.meals.findIndex((meal) => !meal.out) ?? -1
-  return first < 0 ? null : { day: tomorrow, meal: first, label: 'Tomorrow' }
 }
 
 export const weekCount = (plan) => Math.max(Math.ceil(Math.max(plan.length ?? 0, plan.days.length) / 7), 1)

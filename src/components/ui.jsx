@@ -4,6 +4,9 @@ import { useAuth } from '../context/DietXAuthContext'
 
 const icons = {
   close: <><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></>,
+  swap: <><path d="M4 9h14l-4-4" /><path d="M20 15H6l4 4" /></>,
+  home: <path d="M4 11.5 12 4l8 7.5V20h-5.5v-5.5h-5V20H4z" />,
+  say: <path d="M5 5h14v10h-8l-4 4v-4H5z" />,
   back: <polyline points="15 18 9 12 15 6" />,
   down: <polyline points="6 9 12 15 18 9" />,
   next: <polyline points="9 6 15 12 9 18" />,
@@ -34,11 +37,12 @@ export function AppShell({ children }) {
       <header className="bar">
         <Logo to="/dashboard" />
         <nav className="nav" aria-label="Primary">
-          <NavLink to="/dashboard"><Icon name="plans" />This week</NavLink>
+          <NavLink to="/dashboard"><Icon name="home" />Home</NavLink>
+          <NavLink to="/week"><Icon name="plans" />Week</NavLink>
           <NavLink to="/groceries"><Icon name="basket" />Groceries</NavLink>
           <NavLink to="/saved-plans"><Icon name="save" />Plans</NavLink>
-          <NavLink to="/onboarding"><Icon name="plus" />New plan</NavLink>
         </nav>
+        <Link to="/onboarding" className="btn btn-quiet btn-small new-plan"><Icon name="plus" />New plan</Link>
         <details className="account">
           <summary aria-label="Account">{email.charAt(0) || '·'}</summary>
           <div className="account-menu">

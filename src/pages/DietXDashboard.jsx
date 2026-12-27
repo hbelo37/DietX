@@ -1,22 +1,33 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/DietXAuthContext'
 import { usePlans } from '../lib/usePlans'
-import { BoardShape } from '../components/Board'
 import SavedPlanCard from '../components/SavedPlanCard'
-import { AppShell, Notice } from '../components/ui'
+import { AppShell, Icon, Notice } from '../components/ui'
 import MealPlan from './MealPlan'
 
+const VIEWS = { '/week': 'week', '/groceries': 'groceries' }
+
+const steps = [
+  ['Tell us what you need', 'Your goal, or your own macros. Then your diet, allergies and how many days.'],
+  ['Get your meals', 'Written for you in a few seconds. Swap anything you don’t fancy.'],
+  ['Shop and cook', 'One grocery list for the week, and a recipe whenever you want one.'],
+]
+
+// Home: today, the week and its groceries, all from the newest plan
 export default function DietXDashboard() {
   const { storeMealPlan } = useAuth()
   const { plans, setPlans, error } = usePlans()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const view = VIEWS[pathname] ?? 'today'
   const [latest, ...others] = plans ?? []
 
   if (latest) {
     return (
       <MealPlan
-        today
-        title="This week"
+        view={view}
+        isFirst={others.length === 0}
+        title="Your week"
         plan={latest.plan_data}
         planId={latest.id}
         onStore={async (plan) => {
@@ -24,10 +35,10 @@ export default function DietXDashboard() {
           setPlans(prev => prev.map(p => p.id === latest.id ? { ...p, id, plan_data: plan } : p))
         }}
       >
-        {others.length > 0 && (
+        {view === 'today' && others.length > 0 && (
           <section className="more">
             <h2>Earlier plans</h2>
-            {others.slice(0, 3).map(plan => <SavedPlanCard key={plan.id} plan={plan} onOpen={() => navigate('/saved-plans', { state: { planId: plan.id } })} />)}
+            {others.slice(0, 2).map(plan => <SavedPlanCard key={plan.id} plan={plan} onOpen={() => navigate('/saved-plans', { state: { planId: plan.id } })} />)}
           </section>
         )}
       </MealPlan>
@@ -38,13 +49,14 @@ export default function DietXDashboard() {
     <AppShell>
       <main className="page">
         <Notice>{error}</Notice>
-        {!plans && !error && <p className="empty-note" role="status">Loading your week…</p>}
+        {!plans && !error && <p className="empty-note" role="status">Loading your plan…</p>}
         {plans && (
-          <section className="unwritten">
-            <BoardShape />
-            <h1>Your week goes here</h1>
-            <p className="muted">Tell us what you like to eat, or just your macros, and get your meals and one grocery list.</p>
-            <Link to="/onboarding" className="btn">Plan my meals</Link>
+          <section className="welcome">
+            <h1>{view === 'groceries' ? 'Your grocery list comes with your plan' : 'Welcome to DietX'}</h1>
+            <p className="muted">Three steps to a week you don’t have to think about.</p>
+            <ol>{steps.map(([name, text], i) => <li key={name}><i>{i + 1}</i><div><h2>{name}</h2><p className="muted">{text}</p></div></li>)}</ol>
+            <Link to="/onboarding" className="btn">Make my first plan<Icon name="next" /></Link>
+            <p className="muted">It takes about a minute.</p>
           </section>
         )}
       </main>

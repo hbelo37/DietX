@@ -16,7 +16,7 @@ function difference(from, to) {
   ].filter(Boolean).join(', ')
 }
 
-export default function MealSheet({ day, meal, why = [], others, working, disabled, error, moves = [], onClose, onRecipe, onUse, onOthers, onPick, onMove, onOut, onBack }) {
+export default function MealSheet({ day, meal, why = [], others, working, disabled, error, moves = [], onClose, onRecipe, onUse, onSwap, onMore, onPick, onMove, onOut, onBack }) {
   const ref = useRef(null)
   useEffect(() => {
     const dialog = ref.current
@@ -45,6 +45,29 @@ export default function MealSheet({ day, meal, why = [], others, working, disabl
             <p className="facts">{kcal(meal.calories)} kcal, with {meal.protein}g protein, {meal.carbs}g carbs and {meal.fat}g fat</p>
             {meal.allergens && <p className="notice">This may contain {meal.allergens.join(' and ').toLowerCase()}. Choose something else, or check every ingredient first.</p>}
 
+            {!others && working !== 'others' && (
+              <div className="panel-actions">
+                <button type="button" className="btn" disabled={disabled} onClick={onSwap}><Icon name="swap" />Swap this meal</button>
+                {steps.length === 0 && meal.ingredients.length > 0 && <button type="button" className="btn btn-quiet" disabled={disabled} onClick={onRecipe}>{working === 'recipe' ? 'Writing it…' : 'Get the recipe'}</button>}
+              </div>
+            )}
+            {error && <p className="notice" role="alert">{error}</p>}
+            {(others || working === 'others') && (
+              <section>
+                <h3>{others ? 'Swap it for' : 'Finding three ideas…'}</h3>
+                {others ? (
+                  <>
+                    <ul className="others">
+                      {others.map((other, i) => (
+                        <li key={other.name}><button type="button" disabled={disabled} onClick={() => onPick(i)}><Art meal={other} /><span><b>{other.name}</b><small>{difference(meal, other)}</small></span><em>Choose</em></button></li>
+                      ))}
+                    </ul>
+                    {onMore && <button type="button" className="text-btn" disabled={disabled} onClick={onMore}>Show me three more</button>}
+                  </>
+                ) : <div className="others is-loading" role="status" aria-label="Finding three ideas"><i /><i /><i /></div>}
+              </section>
+            )}
+
             {why.length > 0 && <section><h3>Why this meal</h3><ul className="why">{why.map((reason) => <li key={reason}>{reason}</li>)}</ul></section>}
 
             {meal.ingredients.length > 0 && (
@@ -67,20 +90,7 @@ export default function MealSheet({ day, meal, why = [], others, working, disabl
                 {steps.length > 1 ? <ol className="steps" aria-label="Cooking steps">{steps.map((step, i) => <li key={i}>{step}</li>)}</ol> : <p className="steps">{steps[0]}</p>}
                 {meal.tip && <p className="muted tip">{meal.tip}</p>}
               </section>
-            ) : meal.ingredients.length > 0 && <button type="button" className="btn wide" disabled={disabled} onClick={onRecipe}>{working === 'recipe' ? 'Writing the recipe…' : 'Get the recipe'}</button>}
-
-            {error && <p className="notice" role="alert">{error}</p>}
-
-            <section>
-              <h3>Or have this instead</h3>
-              {others ? (
-                <ul className="others">
-                  {others.map((other, i) => (
-                    <li key={other.name}><button type="button" disabled={disabled} onClick={() => onPick(i)}><Art meal={other} /><span><b>{other.name}</b><small>{difference(meal, other)}</small></span></button></li>
-                  ))}
-                </ul>
-              ) : <button type="button" className="btn btn-quiet wide" disabled={disabled} onClick={onOthers}>{working === 'others' ? 'Finding three ideas…' : 'Show me three other ideas'}</button>}
-            </section>
+            ) : (others || working === 'others') && meal.ingredients.length > 0 && <button type="button" className="btn btn-quiet wide" disabled={disabled} onClick={onRecipe}>{working === 'recipe' ? 'Writing the recipe…' : 'Get the recipe'}</button>}
 
             {(moves.length > 1 || onOut) && (
               <section>

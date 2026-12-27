@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { firstDay, groceriesOf, tradeDays, upNext, weekCount, whereIsToday, withMeal } from './plan.js'
+import { firstDay, groceriesOf, tradeDays, weekCount, whereIsToday, withMeal } from './plan.js'
 import { sampleWeek } from './sampleWeek.js'
 import { whyThisMeal } from './why.js'
 
@@ -16,7 +16,6 @@ test('today is found from the dates', () => {
   assert.equal(whereIsToday(plan, new Date(2026, 11, 27)).when, 'before')
   assert.equal(whereIsToday(plan, new Date(2027, 0, 4)).when, 'after')
   assert.equal(weekCount(plan), 2)
-  assert.ok(upNext({ ...plan, startsOn: undefined }))
 })
 
 test('meals can trade days, and eating out empties the list', () => {

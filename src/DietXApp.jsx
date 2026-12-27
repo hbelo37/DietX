@@ -4,7 +4,6 @@ import { Login, SignUp } from './components/auth/DietXAuthComponents'
 import Onboarding from './pages/Onboarding'
 import SavedMealPlans from './pages/SavedMealPlans'
 import Dashboard from './pages/DietXDashboard'
-import GroceriesPage from './pages/GroceriesPage'
 import { afterSignIn } from './lib/draft'
 import Landing from './pages/Landing'
 
@@ -80,23 +79,18 @@ export default function DietXApp() {
         }
       />
 
+      {/* Three views of one plan, so moving between them keeps it loaded */}
       <Route
-        path="/groceries"
-        element={
-          <ProtectedRoute>
-            <GroceriesPage />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/dashboard"
         element={
           <ProtectedRoute>
             <Dashboard />
           </ProtectedRoute>
         }
-      />
+      >
+        <Route path="/dashboard" />
+        <Route path="/week" />
+        <Route path="/groceries" />
+      </Route>
 
       <Route
         path="/saved-plans"

@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { dayTotals } from '../lib/nutrition'
 import Art from './Art'
+import { Icon } from './ui'
 
 const kcal = (value) => value.toLocaleString('en-US')
 const lower = (value) => String(value ?? '').toLowerCase()
 
 // A week on one page: days across, meals down. On a phone each day is a list.
 // `first` is where these days start in the whole plan; meals are named by plan day and meal number.
-export default function Board({ days, first = 0, dates, goal, today = -1, hits = [], onOpen, onTrade }) {
+export default function Board({ days, first = 0, dates, goal, today = -1, hits = [], disabled, onOpen, onSwap, onTrade }) {
   const [over, setOver] = useState('')
   const [earlier, setEarlier] = useState(false)
   const types = days[0]?.meals.map((meal) => lower(meal.type)) ?? []
@@ -40,17 +41,19 @@ export default function Board({ days, first = 0, dates, goal, today = -1, hits =
               {day.meals.map((meal, m) => {
                 const id = `${index}-${m}`
                 return (
-                  <button
-                    type="button" key={m} className={`tile ${meal.out ? 'is-out' : ''} ${hits.includes(id) ? 'is-hit' : ''} ${over === id ? 'is-over' : ''}`}
-                    onClick={() => onOpen(index, m)} draggable={Boolean(onTrade)}
+                  <div
+                    key={m} className={`tile ${meal.out ? 'is-out' : ''} ${hits.includes(id) ? 'is-hit' : ''} ${over === id ? 'is-over' : ''}`} draggable={Boolean(onTrade)}
                     onDragStart={(e) => e.dataTransfer.setData('text/plain', id)} onDragLeave={() => setOver('')}
                     onDragOver={onTrade && ((e) => { e.preventDefault(); setOver(id) })} onDrop={onTrade && ((e) => drop(e, index, m))}
                   >
-                    <span className="tile-type cap">{lower(meal.type)}</span>
-                    <b>{meal.out ? 'Eating out' : meal.name}</b>
-                    {meal.allergens && !meal.out ? <span className="warn">Check allergens</span> : <span className="tile-kcal">{meal.out ? '' : `${kcal(meal.calories)} kcal`}</span>}
-                    {!meal.out && <Art meal={meal} />}
-                  </button>
+                    <button type="button" className="tile-open" onClick={() => onOpen(index, m)}>
+                      <span className="tile-type cap">{lower(meal.type)}</span>
+                      <b>{meal.out ? 'Eating out' : meal.name}</b>
+                      {!meal.out && <Art meal={meal} />}
+                      {meal.allergens && !meal.out ? <span className="warn">Check allergens</span> : <span className="tile-kcal">{meal.out ? '' : `${kcal(meal.calories)} kcal`}</span>}
+                    </button>
+                    {!meal.out && <button type="button" className="swap" aria-label={`Swap ${meal.name}`} title="Swap this meal" disabled={disabled} onClick={() => onSwap(index, m)}><Icon name="swap" /><span>Swap</span></button>}
+                  </div>
                 )
               })}
             </section>
