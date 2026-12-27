@@ -169,6 +169,8 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
     coach.page.current = {
       about: { days: days.map(({ day, meals }) => ({ day, meals: meals.map(({ type, name, calories, protein, out }) => ({ type, name, calories, protein, out })) })), dietary: plan.dietary, target: plan.target },
       goals: plan.asks?.goals,
+      supplements: plan.asks?.supplements,
+      supplementsOk: plan.asks?.supplementsOk,
       tomorrow: days[now.index % 7 + 1]?.day,
       isSimple: (text) => Boolean(quickChange(text, days)),
       change: async (request) => {

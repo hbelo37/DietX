@@ -68,6 +68,7 @@ Foods they love: ${list(p.lovedFoods) || 'none'}
 Foods they dislike: ${list(p.dislikedFoods) || 'none'}
 Diet type: ${text(p.dietType)}, Allergies: ${list(p.allergies) || 'none'}
 Health conditions: ${list(p.conditions) || 'none'}, Budget: ${text(p.budget)}
+Supplements they already take: ${list(p.supplements) || 'none'}
 Additional notes: ${text(p.notes, 500) || 'none'}`
 }
 

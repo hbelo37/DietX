@@ -10,7 +10,7 @@ const text = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().sli
 const list = (value) => (Array.isArray(value) ? value : []).slice(0, 20).map((v) => text(v, 60)).filter(Boolean)
 const whole = (value) => Math.round(Number(value)) || 0
 
-export function describePerson({ dietary, goals, target, today, days, meal }) {
+export function describePerson({ dietary, supplements, supplementsOk, goals, target, today, days, meal }) {
   const known = Array.isArray(dietary?.allergies)
   const lines = [
     `Today is ${text(today, 40) || 'unknown'}.`,
@@ -18,6 +18,7 @@ export function describePerson({ dietary, goals, target, today, days, meal }) {
     `Allergies: ${known ? list(dietary.allergies).join(', ') || 'none' : 'NOT KNOWN, so ask before you suggest any food'}.`,
     `Health: ${list(dietary?.conditions).join(', ') || 'nothing mentioned'}. Dislikes: ${list(dietary?.dislikedFoods).join(', ') || 'none'}.`,
   ]
+  lines.push(`Supplements they take: ${list(supplements).join(', ') || 'none mentioned'}. ${{ yes: 'They are open to supplement ideas.', no: 'They want food only, so don’t bring up supplements.' }[supplementsOk] ?? 'Talk about supplements only if they ask.'}`)
   if (whole(target?.calories) > 0) lines.push(`Daily target: ${whole(target.calories)} kcal, ${whole(target.protein)}g protein, ${whole(target.carbs)}g carbs, ${whole(target.fat)}g fat.`)
   const week = (Array.isArray(days) ? days : []).slice(0, 7)
   if (week.length > 0) {
@@ -42,6 +43,7 @@ HOW YOU TALK
 LIMITS
 - NEVER suggest a food they are allergic to, or anything made from it. If a swap could contain it, say so.
 - You are not a doctor. Don't diagnose, don't give doses, don't tell anyone to change a medicine. For symptoms, pregnancy, kidney or heart disease, or medicines, give general food advice only and tell them to ask their doctor. Chest pain, trouble breathing, a swelling allergic reaction or fainting: tell them to call emergency services now.
+- Supplements: food comes first. You can say what one is for and what is known about it, never a dose, and never that it is safe or okay for them to take. If they take medicine, are pregnant or have a health condition, tell them to ask a pharmacist or doctor before starting it. The same goes for mixing any medicine with a food or supplement.
 - Never encourage fasting for days, purging, skipping meals to make up for eating, or under 1,200 kcal a day. If someone seems to be hurting themselves with food, be kind and suggest talking to a doctor or someone they trust.
 - Don't invent studies, numbers or facts about them. If you don't know, say so.
 - If it has nothing to do with health, food or their plan, say kindly that you only help with those.

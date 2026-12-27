@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { postJson } from '../lib/api'
 import { fullProfile, goals } from '../lib/answers'
+import { careFor, withCare } from '../lib/care'
 import { nextQuestion, problemWith, readReply, summaryOf } from '../lib/interview'
 import { dailyTarget } from '../lib/target'
 import { Composer, Thread } from './Chat'
@@ -29,8 +30,11 @@ export default function PlanChat({ answers, update, confirmed = [], signedIn, re
     setSure(nextSure)
     setChosen(next?.chosen ?? [])
     // The same question again means something in the reply was missing, so no thanks yet.
-    const thanks = next?.key === question.key ? '' : `${THANKS[messages.length % THANKS.length]} `
-    add({ from: 'me', text: said }, { from: 'coach', text: next ? `${thanks}${next.ask}` : `${thanks}${ready}` })
+    const { notes, unknown } = careFor(nextAnswers)
+    const about = question.key === 'medicines' ? [...notes, unknown.length > 0 && `I have no food advice for ${unknown.join(' or ')}, so ask your pharmacist if any food matters.`] : question.key === 'supplements' ? notes.slice(careFor(answers).notes.length) : []
+    const learned = about.filter(Boolean).map((note) => `${note}\n\n`).join('')
+    const thanks = next?.key === question.key ? '' : `${THANKS[messages.length % THANKS.length]} ${learned}`
+    add({ from: 'me', text: said, private: question.private }, { from: 'coach', private: question.private, text: next ? `${thanks}${next.ask}` : `${thanks}${ready}` })
   }
 
   const send = async (said) => {
@@ -47,9 +51,10 @@ export default function PlanChat({ answers, update, confirmed = [], signedIn, re
     add({ from: 'me', text: said })
     setWaiting(true)
     try {
-      const { allergies, conditions, dietType, dislikedFoods } = fullProfile(answers)
+      const { allergies, conditions, dietType, dislikedFoods, supplements } = withCare(fullProfile(answers)).profile
       const { say, careful } = await postJson('/api/coach', {
-        messages: talk.slice(-6).map(({ from, text }) => ({ from, text })),
+        messages: talk.slice(-6).map(({ from, text, private: hidden }) => ({ from, text: hidden ? (from === 'me' ? 'I told you about my medicines.' : 'Noted.') : text })),
+        supplements,
         dietary: { ...(sure.includes('allergies') && { allergies }), conditions, dietType, dislikedFoods },
         goals: goals.filter(([id]) => answers.goals?.includes(id)).map(([, label]) => label),
       })
@@ -75,6 +80,7 @@ export default function PlanChat({ answers, update, confirmed = [], signedIn, re
               {question.choices.map(({ id, label }) => question.many
                 ? <button type="button" key={id} className="pill" aria-pressed={chosen.includes(id)} onClick={() => toggle(id)}>{label}</button>
                 : <button type="button" key={id} className="pill" onClick={() => take(label, question.key === 'goal' ? readReply(question, label, answers) : { found: { [question.key]: id } })}>{label}</button>)}
+              {question.many && question.choices.length === 0 && chosen.map((name) => <button type="button" key={name} className="pill" aria-pressed="true" onClick={() => toggle(name)}>{name}</button>)}
               {question.many && chosen.length > 0 && <button type="button" className="btn btn-small" onClick={() => take(chosen.join(', '), { found: { [question.key]: chosen }, sure: [question.key] })}>That’s all</button>}
             </div>
           )}

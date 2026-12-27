@@ -35,6 +35,7 @@ const questions = [
   ['Do I get recipes?', 'Yes, when you want one. Each meal shows what goes in it and what you can use instead. Ask for the recipe and it is written for you.'],
   ['How are my calories worked out?', 'From your age, height, weight, activity and goal, using the Mifflin-St Jeor equation. It is an estimate for healthy adults.'],
   ['Does it handle allergies?', 'Your allergies go into every plan, swap and recipe, and meals that look risky are replaced before you see them. AI can still make mistakes, so always check ingredients and labels yourself.'],
+  ['I take medicines or supplements. Does that matter?', 'It can. A few medicines don’t mix with foods like grapefruit, so tell us and we plan around the well-known ones. It is not a full check, so ask your pharmacist about everything you take.'],
   ['Is this medical advice?', 'No. DietX gives meal ideas. If you have a health condition, talk to a doctor or dietitian first.'],
 ]
 

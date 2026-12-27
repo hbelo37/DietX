@@ -56,6 +56,13 @@ export default function WeekNotes({ plan, week, onOpen }) {
           {plan.summary && <p className="muted">{plan.summary}</p>}
         </section>
       )}
+      {plan.care?.length > 0 && (
+        <section>
+          <h2>Medicines and supplements</h2>
+          <ul className="why">{plan.care.map((note) => <li key={note}>{note}</li>)}</ul>
+          <p className="muted">These are common ones, not a full list. Your pharmacist can check everything you take. Never stop a medicine because of this.</p>
+        </section>
+      )}
       <p className="muted fine">Nutrition numbers are estimates. If you have allergies, always check ingredients and labels yourself.</p>
     </div>
   )

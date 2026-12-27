@@ -28,6 +28,8 @@ export function fullProfile({ way, macros, ...rest }) {
     ...Object.fromEntries(Object.entries(answers).filter(([, value]) => value)),
     allergies: real(answers.allergies),
     conditions: real(answers.conditions),
+    medicines: real(answers.medicines),
+    supplements: real(answers.supplements),
     ...(way === 'macros' && { macros }),
   }
 }

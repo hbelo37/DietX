@@ -1,4 +1,5 @@
 import { postJson } from './api.js'
+import { withCare } from './care.js'
 import { cleanPlan } from './nutrition.js'
 import { dayNames, firstDay, weekOf, withDays } from './plan.js'
 import { dailyTarget } from './target.js'
@@ -8,12 +9,13 @@ async function askForDays(profile, days, avoid = []) {
   return { ...answer, days: cleanPlan(answer).days }
 }
 
-export async function createPlan(profile, length) {
+export async function createPlan(answers, length) {
+  const { profile, care } = withCare(answers)
   const startsOn = firstDay()
   const { summary, prep, days, replaced } = await askForDays(profile, dayNames(startsOn, 0, Math.min(length, 7)))
   const { allergies, conditions, dietType = '', dislikedFoods = [], macros: _macros, ...asks } = profile
   return {
-    summary, preps: [prep ?? []], replaced: [replaced ?? 0], days, length, startsOn, listFromMeals: true, target: dailyTarget(profile),
+    summary, preps: [prep ?? []], replaced: [replaced ?? 0], days, length, startsOn, listFromMeals: true, target: dailyTarget(profile), care,
     // Kept with the plan, so that every later change respects them.
     dietary: { allergies, dietType, dislikedFoods, conditions },
     // Everything else a later week needs. Someone's own macros are in `target`.

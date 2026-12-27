@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, useEffect } from 'react'
 import { supabase } from '../lib/dietx-supabase'
+import { forgetCare } from '../lib/care'
 import { clearDraft } from '../lib/draft'
 import { forgetTalk } from '../lib/talk'
 
@@ -141,6 +142,7 @@ export function AuthProvider({ children }) {
       signOut: () => {
         clearDraft()
         forgetTalk()
+        forgetCare()
         return supabase.auth.signOut()
       },
       savePreferences,

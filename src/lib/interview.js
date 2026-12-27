@@ -1,11 +1,12 @@
 import { activities, allergies as allergyOptions, caloriesOf, conditions as conditionOptions, diets, goals, lengths, lengthName, missing } from './answers.js'
+import { medicineOf, supplementOptions } from './care.js'
 import { allergyOf, readSentence } from './sentence.js'
 
 // Making a plan by talking. Each question is one message, and any reply can answer more than was asked.
 // All of it runs here, so it is instant and works before signing in.
 const names = (options) => options.map(([id, label]) => ({ id, label }))
 const pick = (options, text) => options.find(({ label }) => label.toLowerCase() === text) ?? options.find(({ id, label }) => text.includes(label.toLowerCase()) || text === String(id).toLowerCase())
-const NONE = /^(?:no|nope|none|nothing|nil|n\/a|nah|not really|no thanks?|no thank you|skip|all good)[.! ]*$|\bno (?:known )?allergies\b|\b(?:don'?t|do not) (?:have|think)\b|^nothing\b/
+const NONE = /^(?:no|nope|none|nothing|nil|n\/a|nah|not really|no thanks?|no thank you|skip|all good)[.! ]*$|\bno (?:known )?allergies\b|\b(?:don'?t|do not) (?:have|think|take)\b|^nothing\b/
 
 const lengthOptions = Object.entries(lengths).map(([days, [label]]) => ({ id: Number(days), label }))
 const genders = ['Male', 'Female', 'Other'].map((id) => ({ id, label: id }))
@@ -36,6 +37,8 @@ export function nextQuestion(answers, sure = []) {
     return { key: 'allergies', many: true, none: 'No allergies', chosen: known, ask: known.length > 0 ? `I’ll keep ${known.join(' and ').toLowerCase()} out. Any other allergies?` : 'Any allergies? I check every meal against these.', choices: allergyChoices, hint: 'Pick them, or type any others' }
   }
   if (!sure.includes('conditions')) return { key: 'conditions', many: true, none: 'Nothing', chosen: (answers.conditions ?? []).filter((x) => x !== 'None'), ask: 'Anything about your health I should plan around?', choices: conditionChoices, hint: 'Pick any, or type it' }
+  if (!sure.includes('medicines')) return { key: 'medicines', many: true, private: true, none: 'No medicines', chosen: (answers.medicines ?? []).filter((x) => x !== 'None'), ask: 'Do you take any medicines? A few don’t mix with certain foods, so I’d plan around those.', choices: [], hint: 'Type the names' }
+  if (!sure.includes('supplements')) return { key: 'supplements', many: true, none: 'No supplements', chosen: (answers.supplements ?? []).filter((x) => x !== 'None'), ask: 'And any supplements?', choices: supplementOptions.map((id) => ({ id, label: id })), hint: 'Pick them, or type any others' }
   if (!answers.length) return { key: 'length', ask: 'How long shall we plan for?', choices: lengthOptions, hint: 'Or say “5 days”' }
   if (answers.notes == null) return { key: 'notes', ask: 'Last one. Any foods you love, or anything else I should know?', choices: [{ id: '', label: 'That’s everything' }], hint: 'I love paneer, I cook on Sundays' }
   return null
@@ -68,16 +71,18 @@ export function readBody(reply, left) {
 }
 
 // A list in someone's own words. Known names are matched; short unknown ones are kept as they are.
-function readList(reply, find) {
+function readList(reply, find, most = 3) {
   const text = reply.toLowerCase().replace(/[’‘]/g, "'").trim()
   const [, exception] = /\b(?:except|apart from|other than|but)\b(.+)$/.exec(text) ?? []
-  const rest = (exception ?? text).replace(/^.*\b(?:allergic to|allergy to|intolerant to|i have|i've got|i (?:can't|don't|cannot|do not) (?:eat|have)|i avoid|avoid|without)\b/, '').replace(/\ballerg(?:y|ies|ic)\b/g, '')
+  const rest = (exception ?? text).replace(/^.*\b(?:allergic to|allergy to|intolerant to|i have|i've got|i (?:can't|don't|cannot|do not) (?:eat|have)|i avoid|avoid|without|i take|i'm on|i am on|i'm taking|i am taking)\b/, '').replace(/\ballerg(?:y|ies|ic)\b/g, '')
   const parts = rest.split(/,|&|\band\b|\bor\b|\+/).map((part) => part.replace(/^\s*(?:no|any|to|my|also|only|just|the)\s+/, '').replace(/[.!?]+$/, '').trim()).filter(Boolean)
   const known = parts.map(find)
   if (!known.some(Boolean) && !exception && NONE.test(text)) return ['None']
-  const items = parts.flatMap((part, i) => known[i] ?? (part.length > 2 && part.split(' ').length <= 3 && !NONE.test(part) ? [part.charAt(0).toUpperCase() + part.slice(1)] : []))
+  const items = parts.flatMap((part, i) => known[i] ?? (part.length > 2 && part.split(' ').length <= most && !NONE.test(part) ? [part.charAt(0).toUpperCase() + part.slice(1)] : []))
   return [...new Set(items)]
 }
+const supplementOf = (word) => supplementOptions.find((x) => x.toLowerCase() === word) ?? { whey: 'Whey protein', protein: 'Whey protein', b12: 'Vitamin B12', d3: 'Vitamin D', 'vitamin d3': 'Vitamin D', 'fish oil': 'Omega-3', 'omega 3': 'Omega-3', multivitamins: 'Multivitamin' }[word]
+const LISTS = { allergies: allergyOf, conditions: (word) => conditionOf(word), medicines: medicineOf, supplements: supplementOf }
 const conditionOf = (word) => {
   const other = { diabetic: 'Diabetes', 'high bp': 'High blood pressure', bp: 'High blood pressure', hypertension: 'High blood pressure', cholesterol: 'High cholesterol', pcod: 'PCOS', thyroid: 'Thyroid issues', hypothyroidism: 'Thyroid issues', pregnancy: 'Pregnant', "i'm pregnant": 'Pregnant', 'i am pregnant': 'Pregnant', "i'm diabetic": 'Diabetes', 'i am diabetic': 'Diabetes', "i'm breastfeeding": 'Breastfeeding' }
   return conditionOptions.find((x) => x.toLowerCase() === word) ?? other[word]
@@ -91,8 +96,8 @@ export function readReply(question, reply, answers = {}) {
   // A question back to us is not an answer, however many food words are in it.
   if (/\?$/.test(text) || /^(?:what|why|how|which|should|can|could|is|are|do|does)\b/.test(low)) return null
 
-  if (key === 'allergies' || key === 'conditions') {
-    const items = readList(text, key === 'allergies' ? allergyOf : conditionOf)
+  if (LISTS[key]) {
+    const items = readList(text, LISTS[key], key === 'medicines' ? 6 : 3)
     if (items.length === 0) return null
     const had = key === 'allergies' ? question.chosen ?? [] : []
     const all = items[0] === 'None' ? had : [...new Set([...had, ...items])]

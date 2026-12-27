@@ -57,7 +57,7 @@ function CoachPanel({ meal: about, page, userId, onClose }) {
       const answer = await postJson('/api/coach', {
         messages: talk.slice(-9).filter((m) => !m.error).map(({ from, text: said }) => ({ from, text: said })),
         today: new Date().toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit' }),
-        meal, ...plan?.about, goals: goalNames.filter(([id]) => plan?.goals?.includes(id)).map(([, label]) => label),
+        meal, supplements: plan?.supplements, supplementsOk: plan?.supplementsOk, ...plan?.about, goals: goalNames.filter(([id]) => plan?.goals?.includes(id)).map(([, label]) => label),
       })
       if (answer.change) {
         setWaiting('Changing your plan')

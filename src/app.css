@@ -441,6 +441,12 @@ input:checked ~ span { color: #8b867b; text-decoration: line-through; }
 .tags button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--raised); }
 .tags button span { color: var(--muted); }
 
+/* Medicines and supplements */
+.care-box { margin-top: 28px; border-top: 1px solid var(--line); }
+.care-box .search { margin-top: 16px; }
+.supplements-label { margin-top: 22px; }
+.care { margin-top: 20px; padding: 14px 18px; border: 1px solid rgba(197, 208, 168, 0.35); border-radius: 16px; background: rgba(197, 208, 168, 0.09); }
+
 /* Sign in: the form on the left, a day from inside the app on the right */
 .auth { display: grid; grid-template-columns: 1fr 1.1fr; min-height: 100dvh; padding: 16px; }
 .door { display: flex; flex-direction: column; padding: 16px clamp(16px, 3vw, 40px); }

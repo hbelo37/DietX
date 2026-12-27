@@ -19,16 +19,16 @@ function talk(replies, answers = {}) {
 }
 
 test('a whole plan by talking', () => {
-  const { answers, done, asked } = talk(['Lose weight', 'I am a woman', "31, 5'9 and 70 kg", '3 times', 'vegetarian', 'nuts and mustard', 'thyroid', '5 days', 'I love paneer, no mushrooms'])
+  const { answers, done, asked } = talk(['Lose weight', 'I am a woman', "31, 5'9 and 70 kg", '3 times', 'vegetarian', 'nuts and mustard', 'thyroid', 'I take thyronorm 50mcg and vitamin b tablets', 'whey and creatine', '5 days', 'I love paneer, no mushrooms'])
   assert.ok(done, asked.join())
   assert.deepEqual([answers.goals, answers.gender, answers.age, answers.height, answers.weight, answers.activity], [['lose'], 'Female', '31', '175', '70', 'moderately'])
-  assert.deepEqual([answers.allergies, answers.conditions, answers.length, answers.dislikedFoods], [['Nuts', 'Mustard'], ['Thyroid issues'], 5, ['Mushrooms']])
+  assert.deepEqual([answers.allergies, answers.conditions, answers.length, answers.dislikedFoods, answers.medicines, answers.supplements], [['Nuts', 'Mustard'], ['Thyroid issues'], 5, ['Mushrooms'], ['Thyronorm', 'Vitamin b tablets'], ['Whey protein', 'Creatine']])
   assert.equal(missing(2, answers) + missing(3, answers), '')
 })
 
 test('macros in one sentence skip the body questions, and allergies are still confirmed', () => {
-  const { answers, asked, done } = talk(['2,200 kcal, 180g protein, vegan, no eggs, two weeks', 'none', 'no', 'skip'])
-  assert.deepEqual(asked, ['goal', 'allergies', 'conditions', 'notes'])
+  const { answers, asked, done } = talk(['2,200 kcal, 180g protein, vegan, no eggs, two weeks', 'none', 'no', "I don't take any", 'none', 'skip'])
+  assert.deepEqual(asked, ['goal', 'allergies', 'conditions', 'medicines', 'supplements', 'notes'])
   assert.ok(done)
   assert.deepEqual([answers.allergies, answers.macros.protein, answers.length], [['Eggs'], 180, 14])
   assert.deepEqual(talk(['I know my macros', '2200 and 180']).answers.macros.protein, 180)

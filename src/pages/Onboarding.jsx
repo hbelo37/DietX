@@ -4,6 +4,7 @@ import { useAuth } from '../context/DietXAuthContext'
 import { readDraft, writeDraft } from '../lib/draft.js'
 import { createPlan } from '../lib/makePlan.js'
 import { fillMacros, LENGTHS, readSentence } from '../lib/sentence.js'
+import { careFor, knownCare, rememberCare, supplementOptions } from '../lib/care.js'
 import { dailyTarget } from '../lib/target.js'
 import { activities, allergies, bodyFields, caloriesOf, conditions, diets, extras, fullProfile, goals, LAST, lengthName, lengths, missing, same } from '../lib/answers.js'
 import Ask from '../components/Ask'
@@ -123,6 +124,30 @@ const Choice = ({ label, options, value, onChange }) => (
   <div className="pills" role="group" aria-label={label}>{options.map(([id, name]) => <Pill key={id} selected={value === id} onClick={() => onChange(id)}>{name}</Pill>)}</div>
 )
 
+function Care({ answers, update }) {
+  const { notes, unknown } = careFor(answers)
+  const { medicines, supplements } = fullProfile(answers)
+  return (
+    <More title="Medicines and supplements" value={[...medicines, ...supplements]}>
+      <p className="muted">Some don’t mix with certain foods, and we plan around the well-known ones. The names of your medicines stay on this device. Only the food rules are used.</p>
+      <FoodInput id="medicines" label="Medicines you take" placeholder="Type a name, press Enter" suggest={false} tags={medicines} setTags={list => update({ medicines: list })} />
+      <p className="label supplements-label" id="supplements-label">Supplements you take</p>
+      <div className="pills" role="group" aria-labelledby="supplements-label">{supplementOptions.map(name => <Pill key={name} selected={supplements.includes(name)} onClick={() => update({ supplements: supplements.includes(name) ? supplements.filter(x => x !== name) : [...supplements, name] })}>{name}</Pill>)}</div>
+      <FoodInput id="supplement" label="Another supplement" placeholder="Type it, press Enter" suggest={false} tags={supplements.filter(x => !supplementOptions.includes(x))} setTags={typed => update({ supplements: [...supplements.filter(x => supplementOptions.includes(x)), ...typed] })} />
+      <p className="label supplements-label">Should your coach suggest supplements?</p>
+      <Choice label="Supplement ideas" options={[['yes', 'Yes, I’m open to them'], ['no', 'No, food only']]} value={answers.supplementsOk} onChange={supplementsOk => update({ supplementsOk })} />
+      {(notes.length > 0 || unknown.length > 0) && (
+        <div className="care" role="status">
+          <ul className="why">
+            {notes.map(note => <li key={note}>{note}</li>)}
+            {unknown.length > 0 && <li>We have no food advice for {unknown.join(' or ')}. That doesn’t mean there is none, so ask your pharmacist.</li>}
+          </ul>
+        </div>
+      )}
+    </More>
+  )
+}
+
 function Writing({ answers }) {
   const [seconds, setSeconds] = useState(0)
   useEffect(() => {
@@ -171,7 +196,7 @@ export default function Onboarding() {
         if (!current || !saved?.budget) return
         setRemembered(true)
         // They have been asked before, so an empty list means they have none.
-        const known = { ...saved, allergies: saved.allergies.length > 0 ? saved.allergies : ['None'], ...(saved.age > 0 && { way: 'body' }), ...knownNumbers(user.id) }
+        const known = { ...saved, allergies: saved.allergies.length > 0 ? saved.allergies : ['None'], ...(saved.age > 0 && { way: 'body' }), ...knownNumbers(user.id), ...knownCare(user.id) }
         setDraft(prev => ({ ...prev, answers: { ...known, ...prev.answers } }))
       })
       .catch(err => console.error('Failed to load preferences:', err))
@@ -238,6 +263,7 @@ export default function Onboarding() {
       // A failed save must not stop the user from getting their plan.
       savePreferences(preferences).catch(err => console.error('Failed to save preferences:', err))
       rememberNumbers(user.id, answers)
+      rememberCare(user.id, answers)
       const plan = await createPlan(profile, length)
       // If this fails the plan still opens, with a button to save it.
       const planId = await storeMealPlan(null, planName(), plan).catch(err => { console.error('Save error:', err); return null })
@@ -281,7 +307,7 @@ export default function Onboarding() {
           <p>New plan</p>
           <button type="button" className="text-btn" onClick={() => goTo(firstOpen(answers))}>Step by step</button>
         </header>
-        <PlanChat answers={answers} update={update} confirmed={settled ? ['allergies', 'conditions'] : []} signedIn={Boolean(user)} remembered={remembered} error={error} onMake={generate} onDetails={() => goTo(LAST)} />
+        <PlanChat answers={answers} update={update} confirmed={settled ? ['allergies', 'conditions', ...(!remembered || answers.medicines ? ['medicines', 'supplements'] : [])] : []} signedIn={Boolean(user)} remembered={remembered} error={error} onMake={generate} onDetails={() => goTo(LAST)} />
       </div>
     )
   }
@@ -358,6 +384,7 @@ export default function Onboarding() {
               tags={profile.conditions.filter(x => !conditions.includes(x))}
               setTags={typed => update({ conditions: [...(answers.conditions ?? []).filter(x => conditions.includes(x)), ...typed] })}
             />
+            <div className="care-box"><Care answers={answers} update={update} /></div>
           </>
         )}
 
