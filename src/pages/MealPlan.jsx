@@ -91,11 +91,14 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
   const replacePlan = (nextPlan, msg, changed = []) => {
     const before = plan
     const undo = () => {
+      // Something newer would be lost, so leave it alone.
+      if (coach.page.current?.plan !== nextPlan) return false
       setToast(null)
       setHits([])
       setNote(null)
       setPlan(before)
       store(before)
+      return true
     }
     setPlan(nextPlan)
     setHits(changed)
@@ -167,6 +170,8 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
     const days = weekOf(plan, coachWeek)
     if (days.length === 0) return undefined
     coach.page.current = {
+      plan,
+      busy: stored === 'saving' || working !== '',
       about: { days: days.map(({ day, meals }) => ({ day, meals: meals.map(({ type, name, calories, protein, out }) => ({ type, name, calories, protein, out })) })), dietary: plan.dietary, target: plan.target },
       goals: plan.asks?.goals,
       supplements: plan.asks?.supplements,
@@ -178,6 +183,9 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
         if (!quick && !plan.dietary) return { say: 'This plan was saved without your allergies, so I can’t change it safely yet. Tap Swap on any meal and tell us once, then ask me again.' }
         if (stored === 'saving' || working !== '') return { say: 'Your plan is still saving. Ask me again in a moment.' }
         const answer = quick ?? await askForChange(request, days, plan.dietary)
+        // The page stays usable meanwhile, so never write over something done there.
+        const page = coach.page.current
+        if (page?.plan !== plan || page.busy) return { say: page ? 'Your plan changed while I was working, so I left it alone. Ask me again.' : 'You left your plan while I was working, so I didn’t change it. Open your week and ask me again.' }
         return { say: answer.say, undo: applyAnswer(answer, plan.dietary, coachWeek) }
       },
     }
@@ -344,7 +352,6 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
           ? <p className="ended">Your next week isn’t planned yet. <button type="button" onClick={() => { setWeek(Math.floor(plan.days.length / 7)); goTo('/week') }}>Plan it now</button></p>
           : <p className="ended">This plan has ended. <Link to="/onboarding">Plan the next one</Link></p>)}
         {isFirst && !tried.includes('hidden') && steps.some(step => !step.done) && <GettingStarted steps={steps} onHide={() => tryOut('hidden')} />}
-        <button type="button" className="coach-line" onClick={() => coach.open()}><Icon name="say" /><span>Ask your coach anything</span><small>“I’m hungry between meals”</small><Icon name="mic" /></button>
         <GoalCard plan={plan} />
         <h2 className="part">{dayIndex === todayIndex ? 'Today’s meals' : `${plan.days[dayIndex].day}’s meals`}</h2>
         <DayView days={dayDays} first={first} index={dayIndex} today={todayIndex} next={next} dates={dates} goal={goal} hits={hits} disabled={busy} onPick={(i) => { setHits([]); setDayIndex(i) }} onOpen={show} onSwap={handleSwap}>

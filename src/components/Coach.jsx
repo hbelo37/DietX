@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { CoachContext } from '../context/CoachContext'
 import { useAuth } from '../context/DietXAuthContext'
 import { goals as goalNames } from '../lib/answers'
@@ -26,11 +26,21 @@ function CoachPanel({ meal: about, page, userId, onClose }) {
   const [next, setNext] = useState(null)
   const now = page.current
 
+  // A small chat window beside the page. On a phone, or over an open meal, it takes the whole focus instead.
+  const [alone] = useState(() => Boolean(about) || window.matchMedia('(max-width: 640px)').matches)
+
   useEffect(() => {
     const dialog = ref.current
-    dialog.showModal()
+    if (alone) dialog.showModal()
+    else {
+      dialog.show()
+      dialog.querySelector('#coach')?.focus()
+    }
+    // Pick up where they left off
+    const body = dialog.querySelector('.coach-body')
+    body.scrollTop = body.scrollHeight
     return () => dialog.close()
-  }, [])
+  }, [alone])
   useEffect(() => { writeTalk(userId, messages) }, [userId, messages])
 
   // Only the newest message can offer something to tap, so an old Undo can't bring back an old plan.
@@ -42,7 +52,7 @@ function CoachPanel({ meal: about, page, userId, onClose }) {
     if (!plan) return add({ from: 'coach', text: 'I need your plan open to change it.', actions: [{ label: 'Open my week', icon: 'plans', onClick: () => leave('/week') }] })
     const { say, undo } = await plan.change(request)
     setNext(null)
-    add({ from: 'coach', text: say, ...(undo && { actions: [{ label: 'Undo', icon: 'swap', onClick: () => { undo(); add({ from: 'coach', text: 'Done. Your plan is back to how it was.' }) } }] }) })
+    add({ from: 'coach', text: say, ...(undo && { actions: [{ label: 'Undo', icon: 'swap', onClick: () => add({ from: 'coach', text: undo() ? 'Done. Your plan is back to how it was.' : page.current ? 'Your plan has changed since then, so I left it as it is.' : 'I can only undo that while your plan is open, so I left it as it is.' }) }] }) })
   }
 
   const send = async (text) => {
@@ -76,7 +86,7 @@ function CoachPanel({ meal: about, page, userId, onClose }) {
   const said = messages.filter((m) => m.from === 'me').slice(-6).map((m) => m.text)
   const replies = (next?.length > 0 ? next : ideas(now, meal)).filter((idea) => !said.includes(idea))
   return (
-    <dialog ref={ref} className="panel coach" aria-label="Your coach" onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }}>
+    <dialog ref={ref} className="panel coach" aria-label="Your coach" onCancel={(e) => { e.preventDefault(); onClose() }} onKeyDown={(e) => { if (!alone && e.key === 'Escape') onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }}>
       <div className="coach-in">
         <div className="coach-head">
           <div><h2>Coach</h2><p>AI guidance, not medical advice</p></div>
@@ -102,12 +112,17 @@ export default function CoachProvider({ children }) {
   const { user } = useAuth()
   const page = useRef(null)
   const [shown, setShown] = useState(null)
+  const { pathname } = useLocation()
   const open = useCallback((about = {}) => setShown(about), [])
-  const value = useMemo(() => ({ open, page }), [open])
+  const close = useCallback(() => setShown(null), [])
+  const isOpen = Boolean(shown && user)
+  const value = useMemo(() => ({ open, close, isOpen, page }), [open, close, isOpen])
+  // Making a plan has its own chat, so this one steps aside.
+  if (shown && pathname === '/onboarding') setShown(null)
   return (
     <CoachContext.Provider value={value}>
       {children}
-      {shown && user && <CoachPanel meal={shown.meal} page={page} userId={user.id} onClose={() => setShown(null)} />}
+      {isOpen && <CoachPanel key={shown.meal?.name ?? ''} meal={shown.meal} page={page} userId={user.id} onClose={close} />}
     </CoachContext.Provider>
   )
 }

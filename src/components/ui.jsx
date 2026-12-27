@@ -46,7 +46,6 @@ export function AppShell({ children }) {
         <nav className="nav" aria-label="Primary">
           <NavLink to="/dashboard"><Icon name="home" />Home</NavLink>
           <NavLink to="/week"><Icon name="plans" />Week</NavLink>
-          <button type="button" className="nav-coach" onClick={() => coach.open()}><Icon name="say" />Coach</button>
           <NavLink to="/groceries"><Icon name="basket" />Groceries</NavLink>
           <NavLink to="/saved-plans"><Icon name="save" />Plans</NavLink>
         </nav>
@@ -60,6 +59,9 @@ export function AppShell({ children }) {
         </details>
       </header>
       {children}
+      <button type="button" className={`chat-btn ${coach.isOpen ? 'is-open' : ''}`} aria-expanded={coach.isOpen} onClick={() => (coach.isOpen ? coach.close() : coach.open())}>
+        <Icon name={coach.isOpen ? 'close' : 'say'} /><span>{coach.isOpen ? 'Close chat' : 'Ask coach'}</span>
+      </button>
     </div>
   )
 }

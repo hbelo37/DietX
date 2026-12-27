@@ -98,8 +98,8 @@ input:-webkit-autofill { -webkit-text-fill-color: var(--ink); box-shadow: inset 
 .logo { font-size: 20px; font-weight: 600; letter-spacing: -0.035em; }
 .nav { display: flex; gap: 4px; }
 .app .nav::before { display: none; }
-.nav a, .nav-coach { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 6px 16px; border-radius: 14px; color: var(--muted); font-size: 15px; transition: color 150ms, background-color 200ms; }
-.nav a:hover, .nav-coach:hover { color: var(--ink); }
+.nav a { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 6px 16px; border-radius: 14px; color: var(--muted); font-size: 15px; transition: color 150ms, background-color 200ms; }
+.nav a:hover { color: var(--ink); }
 .nav a.active { background: rgba(255, 248, 230, 0.12); box-shadow: var(--edge); color: var(--ink); }
 .nav .icon { display: none; }
 .new-plan { margin-left: auto; }
@@ -113,7 +113,7 @@ input:-webkit-autofill { -webkit-text-fill-color: var(--ink); box-shadow: inset 
 
 /* Pages */
 .app { min-height: 100dvh; }
-.page { max-width: 1280px; margin: 0 auto; padding: 36px var(--gutter) 80px; }
+.page { max-width: 1280px; margin: 0 auto; padding: 36px var(--gutter) 112px; }
 .plan-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 32px; margin-bottom: 20px; }
 .plan-head .muted { margin-top: 6px; }
 .plan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -501,7 +501,16 @@ input:checked ~ span { color: #8b867b; text-decoration: line-through; }
 .btn.send { flex: none; width: 46px; min-height: 46px; padding: 0; border-radius: 50%; }
 .btn.send .icon { width: 20px; height: 20px; }
 .live { width: 10px; height: 10px; border-radius: 50%; background: #e08d6d; animation: blink 1.6s infinite; }
+/* The coach: a chat button in the corner of every screen, and the window it opens */
+.chat-btn { position: fixed; right: 24px; bottom: 24px; z-index: 25; display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 22px 0 18px; border-radius: 28px; background: linear-gradient(#d3ddb8, #bccaa0); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 16px 36px -10px #000; color: #1a1d10; font-size: 15px; font-weight: 600; transition: transform 200ms var(--ease), filter 150ms; }
+.chat-btn:hover { filter: brightness(1.06); transform: translateY(-2px); }
+.chat-btn .icon { width: 22px; height: 22px; }
+.chat-btn.is-open { width: 56px; padding: 0; justify-content: center; border: 1px solid var(--strong); background: #35342d; color: var(--ink); }
+.chat-btn.is-open span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .coach { overflow: hidden; }
+@media (min-width: 641px) {
+  .panel.coach { inset: auto 24px 92px auto; z-index: 25; width: 400px; height: min(640px, calc(100dvh - 188px)); margin: 0; border: 1px solid var(--strong); border-radius: 26px; background: rgba(33, 32, 27, 0.92); box-shadow: var(--edge), 0 32px 80px -20px #000; animation: rise 220ms var(--ease); }
+}
 .coach-in { display: flex; flex-direction: column; height: 100%; }
 .coach-head { display: flex; align-items: center; gap: 12px; padding: 14px 12px 14px 24px; border-bottom: 1px solid var(--line); }
 .coach-head > div { flex: 1; }
@@ -512,11 +521,9 @@ input:checked ~ span { color: #8b867b; text-decoration: line-through; }
 .about { display: flex; align-items: center; justify-content: space-between; padding-left: 16px; color: var(--muted); font-size: 14px; }
 .about span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .coach-line { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 8px 20px; border: 1px solid var(--line); border-radius: 29px; background: var(--card); box-shadow: var(--edge); transition: background-color 200ms, border-color 200ms; }
-.page .coach-line { margin-bottom: 16px; }
 .coach-line:hover { border-color: var(--strong); background: var(--raised); }
 .coach-line .icon { color: var(--accent); }
 .coach-line span { flex: 1; }
-.coach-line small { color: var(--muted); font-size: 14px; }
 .way-chat { display: flex; align-items: center; gap: 16px; width: 100%; margin-bottom: 12px; padding: 20px; border: 1px solid rgba(197, 208, 168, 0.4); border-radius: 20px; background: rgba(197, 208, 168, 0.1); box-shadow: var(--edge); transition: background-color 150ms; }
 .way-chat:hover { background: rgba(197, 208, 168, 0.17); }
 .way-chat .icon { color: var(--accent); }
@@ -740,13 +747,14 @@ input:checked ~ span { color: #8b867b; text-decoration: line-through; }
   .app .new-plan { margin-left: auto; padding: 8px 14px; }
   .app .nav { position: fixed; inset: auto 12px calc(12px + env(safe-area-inset-bottom)); margin: 0; z-index: 30; justify-content: space-around; gap: 2px; padding: 5px; }
   .app .nav::before { display: block; border-radius: 26px; }
-  .app .nav a, .nav-coach { flex: 1; flex-direction: column; justify-content: center; gap: 3px; min-height: 54px; padding: 4px 0; font-size: 13px; line-height: 1.2; }
-  .app .nav a, .nav-coach { border-radius: 21px; }
-  .nav-coach .icon { color: var(--accent); }
+  .app .nav a { flex: 1; flex-direction: column; justify-content: center; gap: 3px; min-height: 54px; padding: 4px 0; font-size: 13px; line-height: 1.2; }
+  .app .nav a { border-radius: 21px; }
   .app .nav a.active { color: var(--accent); }
   .app .nav .icon { display: block; width: 20px; height: 20px; }
   .toast { bottom: calc(92px + env(safe-area-inset-bottom)); width: calc(100% - 32px); justify-content: space-between; }
-  .page { padding-top: 22px; padding-bottom: 40px; }
+  .page { padding-top: 22px; padding-bottom: 88px; }
+  .chat-btn { right: 16px; bottom: calc(88px + env(safe-area-inset-bottom)); width: 56px; padding: 0; justify-content: center; }
+  .chat-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .page .examples { flex-wrap: nowrap; margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }
   .page .examples .pill { flex: none; }
   .plan-bar .views { width: 100%; }
@@ -782,7 +790,6 @@ input:checked ~ span { color: #8b867b; text-decoration: line-through; }
   .hero { padding-top: 36px; }
   .grocery-tools { width: 100%; justify-content: space-between; }
   .aisle ul { grid-template-columns: 1fr 1fr; gap: 0 18px; }
-  .coach-line small { display: none; }
   .coach-talk { padding: 16px; }
   .coach-talk .tabs button { padding: 6px 4px; font-size: 14px; }
   .panel.coach { height: 92dvh; }
