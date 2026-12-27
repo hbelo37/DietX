@@ -97,8 +97,8 @@ export default function Landing() {
         <section className="block" id="coach">
           <Head tag="Your coach" title="The right answer, while the pan is still hot.">Ask by typing or out loud. Your coach knows your plan, and can change it for you.</Head>
           <div className="duo">
-            <article><div className="pane"><Scene name="sill" /><CoachTalk /></div><h3>Ask anything</h3><p>Food, cooking, training or habits. No question is too small.</p></article>
-            <article><div className="pane"><Scene name="light" /><DishPlay /></div><h3>Change one dish</h3><p>Say what’s wrong with it. Only that dish changes, and your list follows.</p></article>
+            <article><div className="pane"><CoachTalk /></div><h3>Ask anything</h3><p>Food, cooking, training or habits. No question is too small.</p></article>
+            <article><div className="pane"><DishPlay /></div><h3>Change one dish</h3><p>Say what’s wrong with it. Only that dish changes, and your list follows.</p></article>
           </div>
         </section>
 
@@ -106,15 +106,15 @@ export default function Landing() {
           <Head title="Your week changes. Your plan keeps up.">It remembers what you can’t eat, tells you why it chose a meal, and moves when you do.</Head>
           <div className="trio">
             <article>
-              <div className="pane"><Scene name="board" /><div className="glass"><p>Leaving out</p><ul className="rows"><li><span>Peanuts</span><span>Allergy</span></li><li><span>Grapefruit</span><span>Medicine</span></li><li><span>Beetroot</span><span>Not a fan</span></li></ul></div></div>
+              <div className="pane"><div className="glass"><p>Leaving out</p><ul className="rows"><li><span>Peanuts</span><span>Allergy</span></li><li><span>Grapefruit</span><span>Medicine</span></li><li><span>Beetroot</span><span>Not a fan</span></li></ul></div></div>
               <h3>Knows what to avoid</h3><p>Allergies, dislikes and the well-known clashes between food and medicine.</p>
             </article>
             <article>
-              <div className="pane"><Scene name="meal" /><div className="glass"><p>Why this lunch?</p><ul className="why">{whyThisMeal(example, 1, 1).slice(0, 3).map((reason) => <li key={reason}>{reason}</li>)}</ul></div></div>
+              <div className="pane"><div className="glass"><p>Why this lunch?</p><ul className="why">{whyThisMeal(example, 1, 1).slice(0, 3).map((reason) => <li key={reason}>{reason}</li>)}</ul></div></div>
               <h3>Tells you why</h3><p>Every meal comes with its reasons, so the plan never feels random.</p>
             </article>
             <article>
-              <div className="pane"><Scene name="plan" /><div className="tour-chat glass"><p>I’m eating out Friday</p><p>{friday.say}</p></div></div>
+              <div className="pane"><div className="tour-chat glass"><p>I’m eating out Friday</p><p>{friday.say}</p></div></div>
               <h3>Moves with you</h3><p>Say what came up. Your meals, totals and groceries adjust together.</p>
             </article>
           </div>
@@ -126,7 +126,6 @@ export default function Landing() {
         </div></section>
 
         <section className="show" id="example" aria-label="Example plan">
-          <Scene name="kitchen" />
           <h2>Don’t take our word for it. Use it.</h2>
           <p className="muted">This is the real product on an example week. Swap a meal, ask for a change or open the groceries.</p>
           <Demo />
@@ -138,6 +137,7 @@ export default function Landing() {
         </section>
 
         <section className="faq" id="questions">
+
           <Scene name="sill" />
           <div className="block split">
             <div><p className="tag">Questions</p><h2>Ask us first.</h2></div>

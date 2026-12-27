@@ -567,8 +567,7 @@ input:checked ~ span { color: #8b867b; text-decoration: line-through; }
 .site-bar .logo { font-size: 23px; }
 .scene { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
 .scene img { display: block; width: 100%; height: 100%; object-fit: cover; }
-:is(.tour, .duo, .trio) .scene img { filter: brightness(0.8); }
-.trio .scene img { object-position: 50% 0; }
+.tour .scene img { filter: brightness(0.8); }
 .inside > .scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(14, 13, 11, 0.66), rgba(14, 13, 11, 0.2) 60%, rgba(14, 13, 11, 0.6)); }
 .tag { display: inline-flex; align-items: center; gap: 8px; width: fit-content; padding: 4px 11px 4px 9px; border: 1px solid rgba(255, 250, 240, 0.14); border-radius: 8px; background: rgba(255, 250, 240, 0.09); font-size: 14px; font-weight: 500; }
 .tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
@@ -638,9 +637,9 @@ input:checked ~ span { color: #8b867b; text-decoration: line-through; }
 
 .duo, .trio { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(20px, 2.4vw, 32px); }
 .trio { grid-template-columns: repeat(3, 1fr); }
-.pane { position: relative; z-index: 0; display: grid; align-items: center; min-height: 380px; margin-bottom: 20px; padding: clamp(20px, 3vw, 44px); border-radius: 20px; overflow: hidden; }
-.duo .pane { min-height: 580px; align-items: start; }
-.trio .pane { min-height: 440px; align-items: end; padding: 20px; }
+.pane { position: relative; z-index: 0; display: grid; align-items: center; min-height: 380px; margin-bottom: 20px; padding: clamp(20px, 3vw, 44px); border: 1px solid var(--line); border-radius: 20px; background: radial-gradient(120% 90% at 50% 0, rgba(197, 208, 168, 0.09), transparent 70%), #171613; overflow: hidden; }
+.duo .pane { min-height: 540px; }
+.trio .pane { min-height: 300px; padding: 24px; }
 .duo article, .trio article { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; }
 .pane .glass > p:first-child:not(.tour-chat > p) { margin-bottom: 8px; color: var(--muted); font-size: 15px; }
 .pane .card { border-color: rgba(255, 250, 240, 0.13); border-radius: 20px; background: rgba(22, 21, 18, 0.78); box-shadow: 0 30px 60px -30px #000; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
@@ -654,7 +653,6 @@ input:checked ~ span { color: #8b867b; text-decoration: line-through; }
 .light .muted { color: #5d594f; }
 
 .show { position: relative; z-index: 0; padding: clamp(104px, 12vw, 176px) clamp(12px, 3vw, 32px) 0; scroll-margin-top: -40px; text-align: center; }
-.show > .scene { inset: 0 0 auto; height: 900px; -webkit-mask: linear-gradient(#000 50%, transparent); mask: linear-gradient(#000 50%, transparent); }
 .landing .show .frame h2 { margin-bottom: 8px; font-size: 18px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; }
 .show > .muted { margin: 14px auto 40px; color: rgba(250, 246, 238, 0.84); font-size: 17px; }
 .show .frame { max-width: 1296px; margin: 0 auto; text-align: left; }
