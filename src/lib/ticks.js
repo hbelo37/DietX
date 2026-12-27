@@ -25,8 +25,10 @@ export function useTicks(planId, name, initial = []) {
   return [ticked, toggle]
 }
 
+export const peopleFor = (planId) => (planId && read(planId).people) || 1
+
 export function usePeople(planId) {
-  const [people, setPeople] = useState(() => (planId && read(planId).people) || 1)
+  const [people, setPeople] = useState(() => peopleFor(planId))
   const change = (count) => {
     setPeople(count)
     if (!planId) return

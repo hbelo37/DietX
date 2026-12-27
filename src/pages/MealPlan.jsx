@@ -13,8 +13,8 @@ import { useCoach } from '../context/CoachContext'
 import { quickChange, quickMealChange } from '../lib/changes'
 import { writeWeek } from '../lib/makePlan'
 import { averageTotals, cleanPlan, cookingSteps, nextMeal } from '../lib/nutrition'
-import { dateOf, groceriesOf, tradeDays, weekCount, weekOf, whereIsToday, withDays, withMeal } from '../lib/plan'
-import { useTicks } from '../lib/ticks'
+import { dateOf, groceriesOf, prepOf, tradeDays, weekCount, weekOf, whereIsToday, withDays, withMeal } from '../lib/plan'
+import { peopleFor, useTicks } from '../lib/ticks'
 import { askForChange, askForMeal, findOthers, writeRecipe } from '../lib/regenerateMeal'
 import { whyThisMeal } from '../lib/why'
 
@@ -307,20 +307,18 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
   const groceries = groceriesOf(plan, week)
   const weeks = weekCount(plan)
 
-  const handleExport = async () => {
-    try {
-      const { exportPdf } = await import('../lib/exportPdf')
-      await exportPdf({ title: weeks > 1 ? `${title}, week ${week + 1}` : title, summary: week === 0 ? plan.summary : '', days, groceryList: groceries })
-    } catch (err) {
-      console.error('Export error:', err)
-      showToast(`Export failed. ${err.message}`, { type: 'error' })
-    }
-  }
-
   const busy = stored === 'saving' || working !== ''
   const average = averageTotals(plan)
   const avoids = plan.dietary?.allergies ?? []
-  const facts = [average && `About ${average.calories.toLocaleString('en-US')} kcal a day`, DIETS[plan.dietary?.dietType], avoids.length > 0 && `no ${avoids.join(' or ').toLowerCase()}`].filter(Boolean).join(', ')
+  const diet = [DIETS[plan.dietary?.dietType], avoids.length > 0 && `no ${avoids.join(' or ').toLowerCase()}`].filter(Boolean).join(', ')
+  const facts = [average && `About ${average.calories.toLocaleString('en-US')} kcal a day`, diet].filter(Boolean).join(', ')
+  const handleExport = () => run('pdf', async () => {
+    const { exportPdf } = await import('../lib/exportPdf')
+    const dates = plan.startsOn ? days.map((_, i) => dateOf(plan, week * 7 + i)) : null
+    await exportPdf({ title: weeks === 1 ? title : title === 'Your week' ? `Week ${week + 1}` : `${title}, week ${week + 1}`, facts: diet.charAt(0).toUpperCase() + diet.slice(1), days, dates, goal: plan.target, prep: prepOf(plan, week), groceries, people: peopleFor(planId) })
+    showToast('Your PDF is ready. Look in your downloads.')
+  }, () => showToast('We couldn’t make your PDF. Check your connection and try again.', { type: 'error' }))
+
   const names = days.map(day => day.day)
   const [soon, later] = [names[Math.min(names.length - 1, now.index % 7 + 1)], names[Math.min(names.length - 1, now.index % 7 + 2)]]
   const goal = plan.target?.calories ? plan.target : null
@@ -383,7 +381,7 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
             {stored === 'no'
               ? <button type="button" className="btn" onClick={() => store(plan)} disabled={busy}>Save plan</button>
               : <span className="saved" role="status">{stored === 'yes' ? 'Saved' : 'Saving…'}</span>}
-            {(view === 'week' || !view) && days.length > 0 && <button type="button" className="btn btn-quiet" onClick={handleExport} disabled={busy}>Export PDF</button>}
+            {(view === 'week' || !view) && days.length > 0 && <button type="button" className="btn btn-quiet" onClick={handleExport} disabled={busy}>{working === 'pdf' ? 'Making your PDF…' : 'Download PDF'}</button>}
             {/* Older plans don't hold what is needed to write them again. */}
             {(view === 'week' || !view) && plan.asks && days.length > 0 && <button type="button" className="btn btn-quiet" onClick={() => handleWeek(week)} disabled={busy}>New meals</button>}
             {onDelete && <button type="button" className="btn btn-quiet" onClick={() => setDeleting(true)} disabled={busy}>Delete</button>}
