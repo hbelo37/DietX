@@ -21,9 +21,9 @@ export function cleanPlan(plan) {
   }
 }
 
-// Totals come from the meals themselves, so they stay right after a meal is swapped.
+// Totals come from the meals themselves, so they stay right after a change. Meals eaten out don't count.
 export function dayTotals(day) {
-  const add = (key) => Math.round(array(day?.meals).reduce((sum, meal) => sum + num(meal?.[key]), 0))
+  const add = (key) => Math.round(array(day?.meals).reduce((sum, meal) => sum + (meal?.out ? 0 : num(meal?.[key])), 0))
   return { calories: add('calories'), protein: add('protein'), carbs: add('carbs'), fat: add('fat') }
 }
 
@@ -34,21 +34,11 @@ export function averageTotals(plan) {
   return { calories: avg('calories'), protein: avg('protein'), carbs: avg('carbs'), fat: avg('fat') }
 }
 
-// Where the calories come from: 4 per gram of protein and carbs, 9 per gram of fat
-export function energySplit({ protein, carbs, fat }) {
-  const parts = [num(protein) * 4, num(carbs) * 4, num(fat) * 9]
-  const total = parts[0] + parts[1] + parts[2]
-  return parts.map((part) => (total ? part / total : 0))
-}
-
 // Recipes are written when asked for. Older plans have theirs in the description.
 export const cookingSteps = ({ steps, description }) => array(steps).length > 0 ? steps.map(String) : String(description ?? '').split(/(?<=[.!?])\s+(?=[A-Z])/).map((s) => s.trim()).filter(Boolean)
 
-export const todayName = () => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date().getDay()]
-
-// The first meal not eaten yet that is usually still ahead at this hour
-export function nextMeal(meals, eaten = []) {
+// The first meal that is usually still ahead at this hour, or -1
+export function nextMeal(meals, hour = new Date().getHours()) {
   const until = { breakfast: 11, 'morning snack': 12, lunch: 15, 'evening snack': 18, snack: 18, dinner: 23 }
-  const hour = new Date().getHours()
-  return meals.findIndex((meal, i) => !eaten.includes(i) && hour < (until[String(meal.type).toLowerCase()] ?? 0))
+  return meals.findIndex((meal) => !meal.out && hour < (until[String(meal.type).toLowerCase()] ?? 0))
 }

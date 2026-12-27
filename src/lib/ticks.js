@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-// Meals eaten and groceries bought, remembered on this device for each plan.
+// Groceries bought and how many people eat, remembered on this device for each plan.
 const keyFor = (planId) => `dietx-ticks-${planId}`
 
 function read(planId) {
@@ -36,9 +36,3 @@ export function usePeople(planId) {
   }
   return [people, change]
 }
-
-export function clearTicks(planId) {
-  try { localStorage.removeItem(keyFor(planId)) } catch { /* nothing to clear */ }
-}
-
-export const dateKey = () => new Date().toLocaleDateString('en-CA')

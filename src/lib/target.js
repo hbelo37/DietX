@@ -3,7 +3,13 @@
 const ACTIVITY = { sedentary: 1.2, lightly: 1.375, moderately: 1.55, very: 1.725 }
 const ASK_A_DOCTOR = ['pregnant', 'breastfeeding', 'kidney disease']
 
-export function dailyTarget({ age, gender, height, weight, activity, goals = [], conditions = [], dietType }) {
+export function dailyTarget({ age, gender, height, weight, activity, goals = [], conditions = [], dietType, macros }) {
+  // Someone who knows their numbers gets exactly those.
+  if (macros) {
+    const [protein, carbs, fat] = [macros.protein, macros.carbs, macros.fat].map((x) => Math.round(Number(x)) || 0)
+    const calories = protein * 4 + carbs * 4 + fat * 9
+    return calories > 0 ? { calories, protein, carbs, fat } : null
+  }
   const [years, cm, kg] = [age, height, weight].map(Number)
   if (!(years > 0 && cm > 0 && kg > 0 && ACTIVITY[activity])) return null
   if (years < 18) return { why: 'You are still growing, so we don’t set a calorie target.' }

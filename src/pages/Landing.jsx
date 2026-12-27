@@ -1,148 +1,131 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import DayView, { SwapSheet, WeekStrip } from '../components/DayView'
-import { Macros, WeekBars } from '../components/Dial'
-import Groceries from '../components/Groceries'
+import Art from '../components/Art'
+import Ask from '../components/Ask'
+import Board from '../components/Board'
+import MealSheet from '../components/MealSheet'
 import { Icon, Logo } from '../components/ui'
+import { quickChange } from '../lib/changes'
 import { readDraft, writeDraft } from '../lib/draft'
-import { averageTotals, dayTotals } from '../lib/nutrition'
+import { tradeDays, withMeal } from '../lib/plan'
 import { sampleWeek } from '../lib/sampleWeek'
-
-// The example week's own ingredients, added up
-const groceries = Object.entries(sampleWeek.flatMap(d => d.meals).flatMap(m => m.ingredients).reduce((sum, { name, amount }) => (
-  { ...sum, [name]: (sum[name] ?? 0) + Number.parseInt(amount, 10) }
-), {})).sort((a, b) => b[1] - a[1]).map(([item, grams]) => ({ item, amount: `${grams}g` }))
-
-const answers = [['Goal', 'Gain muscle'], ['Activity', 'Moderately active'], ['Cooking time', '15 to 30 min'], ['Loves', 'Paneer, dal, eggs'], ['Avoids', 'Nuts, sesame']]
-
-const goals = [['lose', 'Lose weight'], ['muscle', 'Gain muscle'], ['healthy', 'Eat healthier'], ['energy', 'More energy']]
+import { readSentence } from '../lib/sentence'
+import { whyThisMeal } from '../lib/why'
 
 const questions = [
-  ['Do I need an account?', 'Not to answer the questions. You create one at the end, so your week can be made and kept.'],
-  ['Can I change a meal I don’t like?', 'Yes. Tap Swap on any meal and say why. You get a different dish, and the day’s numbers and grocery list update. You can undo it too.'],
-  ['Do I get recipes?', 'Yes, when you want one. Each meal shows what goes in it and what you can use instead. Tap Get the recipe and it is written for you.'],
+  ['Do I need an account?', 'Not to answer the questions. You create one at the end, so your plan can be made and kept.'],
+  ['I already know my macros. Can I just enter them?', 'Yes. Enter your protein, carbs and fat and skip the questions about your body. If you only know calories and protein, we fill in the rest.'],
+  ['How long can a plan be?', 'Three days, one, two or four weeks. Longer plans are written a week at a time, and you can add a week whenever you like.'],
+  ['Do I get recipes?', 'Yes, when you want one. Each meal shows what goes in it and what you can use instead. Ask for the recipe and it is written for you.'],
   ['How are my calories worked out?', 'From your age, height, weight, activity and goal, using the Mifflin-St Jeor equation. It is an estimate for healthy adults.'],
-  ['Does it handle allergies?', 'Your allergies go into every plan, swap and recipe. AI can make mistakes, so always check ingredients and labels yourself.'],
-  ['Which diets can I choose?', 'No restrictions, vegetarian, vegan, keto, paleo and Mediterranean. You can also list foods you never want to see.'],
-  ['Can I use the plan offline?', 'Export the whole week as a PDF to print or keep on your phone.'],
+  ['Does it handle allergies?', 'Your allergies go into every plan, change and recipe, and meals that look risky are replaced before you see them. AI can still make mistakes, so always check ingredients and labels yourself.'],
+  ['Which diets can I choose?', 'Everything, vegetarian, vegan, keto, paleo and Mediterranean. You can also list foods you never want to see.'],
   ['Is this medical advice?', 'No. DietX gives meal ideas. If you have a health condition, talk to a doctor or dietitian first.'],
 ]
 
-function Phone({ title, side, children }) {
-  return (
-    <div className={`phone ${side ? `phone-side phone-${side}` : ''}`} inert={Boolean(side)} aria-hidden={side ? true : undefined}>
-      <div className="phone-screen"><p className="phone-title">{title}</p>{children}</div>
-    </div>
-  )
-}
+// As in the app, a recipe shows only when you ask for it
+const example = { days: sampleWeek.map(day => ({ ...day, meals: day.meals.map(({ description, ...meal }) => ({ ...meal, recipe: description })) })), listFromMeals: true, asks: { lovedFoods: ['Paneer'] } }
+const requests = ['Make Thursday lighter', 'I’m eating out Friday', 'No onions']
 
-// The real app screens, running on an example week
+// The real board, on an example week. Changes happen here in the browser.
 function Demo() {
-  // As in the app, a recipe shows only when you ask for it
-  const [week, setWeek] = useState(() => sampleWeek.map(d => ({ ...d, meals: d.meals.map(({ description, ...meal }) => ({ ...meal, recipe: description })) })))
-  const [index, setIndex] = useState(0)
-  const [swap, setSwap] = useState(null)
-  const [eaten, setEaten] = useState({ 0: [0] })
-  const day = week[index]
+  const [plan, setPlan] = useState(example)
+  const [open, setOpen] = useState(null)
+  const [others, setOthers] = useState(false)
+  const [hits, setHits] = useState([])
+  const [said, setSaid] = useState('')
+  const meal = open && plan.days[open.day].meals[open.meal]
+  const change = (next, message, changed) => { setPlan(next); setSaid(message); setHits(changed) }
+  const close = () => { setOpen(null); setOthers(false) }
+  const put = (next) => withMeal(plan, open.day, open.meal, next)
+  const ideas = meal && example.days.flatMap(day => day.meals).filter(x => x.type === meal.type && !plan.days[open.day].meals.some(y => y.name === x.name)).slice(open.day % 3).slice(0, 3)
 
-  const doSwap = () => {
-    const used = new Set(day.meals.map(m => m.name))
-    const choices = week.flatMap(d => d.meals).filter(m => m.type === swap.type && !used.has(m.name))
-    const replacement = choices[(index + 1) % choices.length]
-    setWeek(week.map((d, i) => i === index ? { ...d, meals: d.meals.map(m => m.name === swap.name ? replacement : m) } : d))
-    setSwap(null)
+  const ask = (request) => {
+    const answer = quickChange(request, plan.days)
+    if (answer) change({ ...plan, days: answer.days }, answer.say, answer.changed)
+    else { setSaid('This example week understands the requests above. On your own plan you can ask in your own words.'); setHits([]) }
   }
 
   return (
-    <div className="phones" id="app">
-      <Phone side="left" title="Your answers"><ul className="rows card">{answers.map(([k, v]) => <li key={k}><span>{k}</span><span>{v}</span></li>)}</ul><Macros macros={dayTotals(sampleWeek[2])} /></Phone>
-      <Phone title={day.day}>
-        <WeekStrip days={week} index={index} onPick={setIndex} />
-        <DayView
-          key={index} day={day} onSwap={setSwap} onRecipe={(meal) => setWeek(week.map(d => ({ ...d, meals: d.meals.map(m => m.name === meal.name ? { ...m, description: m.recipe } : m) })))} eaten={eaten[index] ?? []}
-          onEat={(i) => setEaten(prev => {
-            const list = prev[index] ?? []
-            return { ...prev, [index]: list.includes(i) ? list.filter(x => x !== i) : [...list, i] }
-          })}
+    <section className="demo" id="example" aria-label="Example week">
+      <div className="demo-head">
+        <h2>Then change it by saying so</h2>
+        <p className="muted">This is an example week. Try a request, or open a meal.</p>
+      </div>
+      <Ask id="demo" label="Tell us what to change" button="Change" examples={requests} onAsk={ask} />
+      <div className="said" role="status">{said && <><p>{said}</p>{plan !== example && <button type="button" className="text-btn" onClick={() => change(example, '', [])}>Start over</button>}</>}</div>
+      <Board days={plan.days} hits={hits} onOpen={(day, index) => setOpen({ day, meal: index })} onTrade={(a, b, m) => change(tradeDays(plan, a, b, m), `${plan.days[a].day} and ${plan.days[b].day} traded a meal.`, [`${a}-${m}`, `${b}-${m}`])} />
+      {meal && (
+        <MealSheet
+          day={plan.days[open.day].day} meal={meal} why={whyThisMeal(plan, open.day, open.meal)} others={others ? ideas : undefined} onClose={close}
+          onRecipe={() => setPlan(put({ ...meal, description: meal.recipe }))} onOthers={() => setOthers(true)}
+          onPick={(i) => { change(put(ideas[i]), `${plan.days[open.day].day} is now ${ideas[i].name}.`, [`${open.day}-${open.meal}`]); close() }}
+          onOut={() => { change(put({ ...meal, out: true }), 'That meal is off the plan.', [`${open.day}-${open.meal}`]); close() }}
+          onBack={() => { change(put({ ...meal, out: undefined }), 'Back on the plan.', [`${open.day}-${open.meal}`]); close() }}
         />
-      </Phone>
-      <Phone side="right" title="Groceries"><Groceries items={groceries} preview /></Phone>
-      {swap && <SwapSheet meal={swap} onClose={() => setSwap(null)} onSubmit={doSwap} />}
-    </div>
+      )}
+    </section>
   )
 }
 
 export default function Landing() {
   const navigate = useNavigate()
-  // The first question is answered right here
-  const start = (goal) => {
-    writeDraft(null, { answers: { ...readDraft().answers, goals: [goal] } })
-    navigate('/onboarding?step=2')
+  const begin = (found, step) => {
+    writeDraft(null, { answers: { ...readDraft().answers, ...found } })
+    navigate(step ? `/onboarding?step=${step}` : '/onboarding')
   }
-  const average = averageTotals({ days: sampleWeek })
-  const before = sampleWeek[1].meals[3]
-  const after = sampleWeek[4].meals[3]
+  // What they typed fills in the questions. Anything not mentioned is asked next.
+  const start = (sentence) => {
+    const found = readSentence(sentence)
+    begin(found, Object.keys(found).length > 0 ? undefined : 1)
+  }
+  const lunch = sampleWeek[0].meals[3]
   return (
     <div className="landing">
       <header className="bar">
         <Logo to="/" />
-        <nav className="nav nav-site" aria-label="Primary"><a href="#app">App</a><a href="#how">How it works</a><a href="#questions">Questions</a></nav>
-        <div className="bar-actions"><Link to="/login" className="text-link">Sign in</Link><Link to="/onboarding" className="btn btn-small">Get started</Link></div>
+        <div className="bar-actions"><Link to="/login" className="text-link">Sign in</Link><Link to="/onboarding" className="btn btn-quiet btn-small">Get started</Link></div>
       </header>
       <main>
         <section className="hero">
-          <h1>A week of meals that fits you</h1>
-          <p>Five quick questions. DietX uses AI to plan seven days of food, with calories, macros and one grocery list.</p>
-          <h2 id="goal">What do you want from your food?</h2>
-          <div className="pills" role="group" aria-labelledby="goal">{goals.map(([id, label]) => <button type="button" key={id} className="pill" onClick={() => start(id)}>{label}<Icon name="next" /></button>)}</div>
+          <h1>Your meals, planned around you</h1>
+          <p>Say what you want in a sentence. You get the meals, the numbers and one grocery list.</p>
+          <Ask id="start" label="2,200 kcal, 180g protein" button="Plan it" onAsk={start} examples={['1,800 kcal, vegetarian, 1 week', 'Lose weight, no dairy', 'Vegan, no mushrooms, 3 days']} />
         </section>
+
         <Demo />
-        <p className="fine">Example week. Tick off a meal, or open one for its recipe.</p>
 
-        <section className="block" id="how">
-          <h2>From your answers to your kitchen</h2>
-          <div className="features">
-            <article className="card">
-              <h3>Built from your answers</h3>
-              <p>Your body, activity and goal set a daily target. Your week is planned around it.</p>
-              <ul className="rows">{answers.slice(0, 4).map(([k, v]) => <li key={k}><span>{k}</span><span>{v}</span></li>)}</ul>
-            </article>
-            <article className="card">
-              <h3>Swap what you don&apos;t fancy</h3>
-              <p>Say why, and get a different dish for that meal.</p>
-              <div className="swap-demo">
-                <p className="is-old"><span>{before.name}</span><span>{before.calories}</span></p>
-                <p className="swap-reason"><Icon name="swap" />Too heavy</p>
-                <p><span>{after.name}</span><span>{after.calories}</span></p>
-              </div>
-            </article>
-            <article className="card">
-              <h3>Shop once</h3>
-              <p>Every ingredient in the week in one list, sorted by aisle.</p>
-              <ul className="rows">{groceries.slice(0, 4).map(({ item, amount }) => <li key={item}><span>{item}</span><span>{amount}</span></li>)}</ul>
-            </article>
+        <section className="block split">
+          <div>
+            <h2>Every meal has a reason</h2>
+            <p className="muted">You see why a dish is there, what goes in it and what you can use instead. The recipe is written when you ask for it.</p>
           </div>
-          <article className="card week-card">
-            <div>
-              <h3>See the whole week at once</h3>
-              <p>Every day is split into protein, carbs and fat, so an uneven week is easy to spot.</p>
-              <Macros macros={average} />
-            </div>
-            <div className="week-chart">
-              <WeekBars days={sampleWeek.map(d => ({ totals: dayTotals(d) }))} />
-              <ol>{sampleWeek.map(d => <li key={d.day}><span>{d.day.slice(0, 3)}</span><b>{dayTotals(d).calories.toLocaleString('en-US')}</b></li>)}</ol>
-            </div>
-          </article>
+          <div className="sample">
+            <header><Art meal={lunch} /><div><small>Monday dinner</small><b>{lunch.name}</b></div></header>
+            <ul className="why">{whyThisMeal(example, 0, 3).map(reason => <li key={reason}>{reason}</li>)}</ul>
+            <ul className="rows">{lunch.ingredients.slice(0, 3).map(({ name, amount }) => <li key={name}><span>{name}</span><span>{amount}</span></li>)}</ul>
+          </div>
         </section>
 
-        <section className="block questions" id="questions">
+        <section className="block split">
+          <div>
+            <h2>Two ways to start</h2>
+            <p className="muted">Either way it takes about a minute. We ask about allergies and health before writing anything.</p>
+          </div>
+          <div className="ways">
+            <button type="button" onClick={() => begin({ way: 'body' }, 2)}><b>Work it out for me</b><span>A few details about you, and we set your daily target.</span></button>
+            <button type="button" onClick={() => begin({ way: 'macros' }, 2)}><b>I know my macros</b><span>Enter your protein, carbs and fat. We won’t ask about your body.</span></button>
+          </div>
+        </section>
+
+        <section className="block split" id="questions">
           <h2>Questions</h2>
-          <div className="card">{questions.map(([q, a]) => <details key={q}><summary>{q}<Icon name="down" /></summary><p>{a}</p></details>)}</div>
+          <div className="questions">{questions.map(([q, a]) => <details key={q}><summary>{q}<Icon name="down" /></summary><p>{a}</p></details>)}</div>
         </section>
 
         <section className="closing">
-          <h2>Plan next week now</h2>
-          <Link to="/onboarding" className="btn">Build my week</Link>
+          <h2>What are you eating this week?</h2>
+          <Link to="/onboarding" className="btn">Plan my meals</Link>
         </section>
       </main>
       <footer className="site-foot">

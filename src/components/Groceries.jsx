@@ -6,10 +6,10 @@ import { Icon } from './ui'
 // The amount is part of the tick, so an item is unticked when a swap changes how much you need.
 const tickOf = (item) => `${item.item} ${item.amount ?? ''}`.trim()
 
-export default function Groceries({ items: list, planId, preview }) {
+export default function Groceries({ items: list, planId, week = 0, preview }) {
   const [people, setPeople] = usePeople(planId)
   const items = list.map(item => ({ ...item, amount: forPeople(item.amount, people) }))
-  const [ticked, toggle] = useTicks(planId, 'bought')
+  const [ticked, toggle] = useTicks(planId, week ? `bought-${week}` : 'bought')
   const [copied, setCopied] = useState('')
   const left = items.filter(item => !ticked.includes(tickOf(item)))
 
@@ -39,11 +39,11 @@ export default function Groceries({ items: list, planId, preview }) {
         <p role="status">{left.length > 0 ? <><strong>{left.length}</strong> left to buy</> : 'Everything is bought'}</p>
         {!preview && left.length > 0 && <button type="button" className="text-btn" onClick={share}><Icon name="share" />{copied || 'Share list'}</button>}
       </div>
-      <div className="grocery-bar" aria-hidden="true"><i style={{ width: `${(1 - left.length / Math.max(items.length, 1)) * 100}%` }} /></div>
+      <div className="aisles">
       {byAisle(items).map(([aisle, group]) => (
         <div key={aisle} className="aisle">
           <h3>{aisle}</h3>
-          <ul className="card">
+          <ul>
             {group.map((item, i) => (
               <li key={i}>
                 <label>
@@ -56,6 +56,7 @@ export default function Groceries({ items: list, planId, preview }) {
           </ul>
         </div>
       ))}
+      </div>
     </section>
   )
 }

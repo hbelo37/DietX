@@ -18,8 +18,8 @@ test('still refuses answers with no data in them', () => {
 })
 
 test('a plan must have seven days of named meals', () => {
-  const plan = { days: Array.from({ length: 7 }, () => ({ day: 'Monday', meals: [{ name: 'Dal' }] })) }
-  assert.equal(checkPlan(plan), plan)
+  const plan = { days: Array.from({ length: 7 }, () => ({ meals: [{ name: 'Dal' }] })) }
+  assert.equal(checkPlan(plan).days[6].day, 'Sunday')
   assert.throws(() => checkPlan({ days: plan.days.slice(0, 5) }), BadAnswerError)
   assert.throws(() => checkPlan({ days: [...plan.days.slice(0, 6), { day: 'Sunday', meals: [{}] }] }), BadAnswerError)
 })

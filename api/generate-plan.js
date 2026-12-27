@@ -1,4 +1,6 @@
 import { dailyTarget } from '../src/lib/target.js'
+import { fillFrom } from '../src/lib/changes.js'
+import { energy, scaleMeal } from '../src/lib/portions.js'
 import { findAllergens } from './_lib/allergens.js'
 import { BadAnswerError, HttpError, callGroq, handlePost, parseJsonObject, withRetry } from './_lib/ai.js'
 
@@ -12,10 +14,10 @@ const goalLabels = {
   energy: 'More energy',
 }
 
-export const SYSTEM_PROMPT = `You are an expert nutritionist and chef. Plan 7 days of meals, Monday to Sunday.
+export const SYSTEM_PROMPT = `You are an expert nutritionist and chef. Plan the days of meals you are asked for.
 
 MEALS
-- Never repeat a dish. Vary the cuisine, cooking style and main protein through the week, using foods they love in different ways.
+- Never repeat a dish. Vary the cuisine, cooking style and main protein from day to day, using foods they love in different ways.
 - Name real dishes that can be cooked within the time given.
 - NEVER use their allergens or disliked foods, or anything made from them, and always follow their diet type.
 - Respect health conditions, for example low sugar and slow carbs for diabetes, low salt for high blood pressure.
@@ -32,7 +34,9 @@ INGREDIENTS
 
 Do NOT write recipes or cooking steps.
 Return ONLY JSON on a single line, in this format:
-{"summary":"2 sentences on why this week suits this person","prep":["3 short things to prepare ahead, naming the days they are for"],"days":[{"day":"Monday","whyThisWorks":"One short sentence","meals":[{"type":"BREAKFAST","name":"Dish","ingredients":[{"name":"Paneer","amount":"100g","or":"Tofu"},{"name":"Spinach","amount":"80g"}],"calories":400,"protein":30,"carbs":45,"fat":11,"fiber":7,"prepTime":15}]}]}`
+{"summary":"2 sentences on why this week suits this person","prep":["3 short things to prepare ahead, naming the days they are for"],"days":[{"day":"Monday","meals":[{"type":"BREAKFAST","name":"Dish","ingredients":[{"name":"Paneer","amount":"100g","or":"Tofu"},{"name":"Spinach","amount":"80g"}],"calories":400,"protein":30,"carbs":45,"fat":11,"fiber":7,"prepTime":15}]}]}`
+
+const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
 // How a day's calories are shared out
 const MEALS = {
@@ -67,22 +71,13 @@ Health conditions: ${list(p.conditions) || 'none'}, Budget: ${text(p.budget)}
 Additional notes: ${text(p.notes, 500) || 'none'}`
 }
 
-// A repaired answer can be missing its end, so make sure the whole week is there.
-export function checkPlan(plan) {
-  const complete = Array.isArray(plan.days) && plan.days.length >= 7
-    && plan.days.every((day) => day?.day && Array.isArray(day.meals) && day.meals.length > 0 && day.meals.every((meal) => meal?.name))
+// A repaired answer can be missing its end, so make sure every day is there.
+export function checkPlan(plan, names = WEEK) {
+  const days = Array.isArray(plan.days) ? plan.days.slice(0, names.length) : []
+  const complete = days.length === names.length
+    && days.every((day) => Array.isArray(day.meals) && day.meals.length > 0 && day.meals.every((meal) => meal?.name))
   if (!complete) throw new BadAnswerError('The AI returned an incomplete plan. Please try again.')
-  return plan
-}
-
-const num = (value) => Number.parseFloat(value) || 0
-
-function resize(amount, by) {
-  const match = /^\s*(\d+(?:\.\d+)?)\s*(g|ml)?\s*$/i.exec(amount ?? '')
-  if (!match) return amount
-  const value = Number(match[1]) * by
-  if (!match[2]) return String(Math.max(Math.round(value), 1))
-  return `${value < 20 ? Math.max(Math.round(value), 1) : Math.round(value / 5) * 5}${match[2]}`
+  return { ...plan, days: days.map((day, i) => ({ ...day, day: names[i] })) }
 }
 
 // AI models are poor at adding up a day. When one misses the target, every portion that day grows or shrinks to match.
@@ -91,19 +86,10 @@ export function fitToTarget(plan, target) {
   return {
     ...plan,
     days: plan.days.map((day) => {
-      const energy = (meal) => num(meal.protein) * 4 + num(meal.carbs) * 4 + num(meal.fat) * 9 || num(meal.calories)
       const total = day.meals.reduce((sum, meal) => sum + energy(meal), 0)
       const ratio = total > 0 ? target.calories / total : 1
       const by = Math.abs(ratio - 1) > 0.04 ? Math.min(Math.max(ratio, 0.6), 1.6) : 1
-      return {
-        ...day,
-        meals: day.meals.map((meal) => ({
-          ...meal,
-          calories: Math.round(energy(meal) * by),
-          ...Object.fromEntries(['protein', 'carbs', 'fat', 'fiber'].map((key) => [key, Math.round(num(meal[key]) * by)])),
-          ingredients: (Array.isArray(meal.ingredients) ? meal.ingredients : []).filter(Boolean).map((ing) => (by !== 1 && ing.amount ? { ...ing, amount: resize(ing.amount, by) } : ing)),
-        })),
-      }
+      return { ...day, meals: day.meals.map((meal) => scaleMeal(meal, by)) }
     }),
   }
 }
@@ -127,19 +113,27 @@ export function markAllergens(plan, allergies) {
   }
 }
 
-export default handlePost(async (body) => {
-  const { profile } = body
+// Nobody should have to deal with a risky meal. It becomes another dish from the same days, or stays marked if there is none.
+export function replaceRisky(plan) {
+  const { days, filled } = fillFrom(plan.days, (meal) => Boolean(meal.allergens))
+  return { ...plan, days, replaced: filled.length }
+}
+
+export default handlePost(async ({ profile, days, avoid }) => {
   if (!profile || typeof profile !== 'object' || !profile.budget) throw new HttpError(400, 'Missing profile details')
   const allergies = (Array.isArray(profile.allergies) ? profile.allergies : []).slice(0, 20).map((a) => text(a)).filter(Boolean)
+  const asked = (Array.isArray(days) ? days : []).filter((day) => WEEK.includes(day)).slice(0, 7)
+  const names = asked.length > 0 ? asked : WEEK
+  const had = (Array.isArray(avoid) ? avoid : []).slice(-28).map((name) => text(name, 45)).filter(Boolean)
 
   const plan = await withRetry(async () => checkPlan(parseJsonObject(await callGroq({
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },
-      { role: 'user', content: `Plan the week for: ${describeProfile(profile)}` },
+      { role: 'user', content: `Plan ${names.length} days, in this order: ${names.join(', ')}.\nFor: ${describeProfile(profile)}${had.length > 0 ? `\nThey just had these, so plan other dishes: ${had.join('; ')}` : ''}` },
     ],
     temperature: 0.8,
     // Prompt + this must stay under 8,000: Groq's free-tier tokens-per-minute limit for this model
-    max_completion_tokens: 6500,
-  }, 'The meal plan was too long and got cut off. Please try again, or choose fewer meals per day.'))))
-  return markAllergens(fitToTarget(plan, dailyTarget(profile)), allergies)
+    max_completion_tokens: Math.min(had.length > 0 ? 6200 : 6500, 1500 + names.length * 900),
+  }, 'The meal plan was too long and got cut off. Please try again, or choose fewer meals per day.')), names))
+  return fitToTarget(replaceRisky(markAllergens(plan, allergies)), dailyTarget(profile))
 })

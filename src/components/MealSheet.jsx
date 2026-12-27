@@ -1,0 +1,99 @@
+import { useEffect, useRef } from 'react'
+import { cookingSteps } from '../lib/nutrition'
+import Art from './Art'
+import { Icon } from './ui'
+
+const kcal = (value) => value.toLocaleString('en-US')
+const minutesOf = (meal) => Number.parseInt(meal.prepTime, 10) || 0
+
+// What is different about another dish: protein first, then time
+function difference(from, to) {
+  const protein = to.protein - from.protein
+  const minutes = minutesOf(to) - minutesOf(from)
+  return [
+    Math.abs(protein) < 2 ? 'Same protein' : `${protein > 0 ? '+' : '−'}${Math.abs(protein)}g protein`,
+    minutesOf(to) > 0 && minutesOf(from) > 0 && (minutes === 0 ? 'same time' : `${Math.abs(minutes)} min ${minutes < 0 ? 'quicker' : 'longer'}`),
+  ].filter(Boolean).join(', ')
+}
+
+export default function MealSheet({ day, meal, why = [], others, working, disabled, error, moves = [], onClose, onRecipe, onUse, onOthers, onPick, onMove, onOut, onBack }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const dialog = ref.current
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  const type = String(meal.type ?? '').toLowerCase()
+  const steps = cookingSteps(meal)
+
+  return (
+    <dialog ref={ref} className="panel" aria-label={meal.out ? 'Eating out' : meal.name} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }}>
+      <div className="panel-in">
+        <header>
+          <p>{day} {type}</p>
+          <button type="button" className="round" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
+          <h2>{meal.out ? 'Eating out' : meal.name}</h2>
+          {!meal.out && <Art meal={meal} />}
+        </header>
+        {meal.out ? (
+          <div className="panel-body">
+            <p className="muted">You planned to eat out, so nothing is cooked and nothing is on the grocery list.</p>
+            <button type="button" className="btn" disabled={disabled} onClick={onBack}>Plan {meal.name} again</button>
+          </div>
+        ) : (
+          <div className="panel-body">
+            <p className="facts">{kcal(meal.calories)} kcal, with {meal.protein}g protein, {meal.carbs}g carbs and {meal.fat}g fat</p>
+            {meal.allergens && <p className="notice">This may contain {meal.allergens.join(' and ').toLowerCase()}. Choose something else, or check every ingredient first.</p>}
+
+            {why.length > 0 && <section><h3>Why this meal</h3><ul className="why">{why.map((reason) => <li key={reason}>{reason}</li>)}</ul></section>}
+
+            {meal.ingredients.length > 0 && (
+              <section>
+                <h3>What goes in</h3>
+                <ul className="rows" aria-label="Ingredients">
+                  {meal.ingredients.map((ing, i) => (
+                    <li key={i}>
+                      <span>{ing.name}{ing.or && <button type="button" className="or" disabled={disabled} onClick={() => onUse(i)} aria-label={`Use ${ing.or} instead of ${ing.name}`}>or {ing.or}</button>}</span>
+                      <span>{ing.amount}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {steps.length > 0 ? (
+              <section>
+                <h3>Recipe</h3>
+                {steps.length > 1 ? <ol className="steps" aria-label="Cooking steps">{steps.map((step, i) => <li key={i}>{step}</li>)}</ol> : <p className="steps">{steps[0]}</p>}
+                {meal.tip && <p className="muted tip">{meal.tip}</p>}
+              </section>
+            ) : meal.ingredients.length > 0 && <button type="button" className="btn wide" disabled={disabled} onClick={onRecipe}>{working === 'recipe' ? 'Writing the recipe…' : 'Get the recipe'}</button>}
+
+            {error && <p className="notice" role="alert">{error}</p>}
+
+            <section>
+              <h3>Or have this instead</h3>
+              {others ? (
+                <ul className="others">
+                  {others.map((other, i) => (
+                    <li key={other.name}><button type="button" disabled={disabled} onClick={() => onPick(i)}><Art meal={other} /><span><b>{other.name}</b><small>{difference(meal, other)}</small></span></button></li>
+                  ))}
+                </ul>
+              ) : <button type="button" className="btn btn-quiet wide" disabled={disabled} onClick={onOthers}>{working === 'others' ? 'Finding three ideas…' : 'Show me three other ideas'}</button>}
+            </section>
+
+            {(moves.length > 1 || onOut) && (
+              <section>
+                <h3>Change the day</h3>
+                <div className="pills">
+                  {moves.map(({ label, name, here, go }) => <button type="button" key={name} className="pill" aria-label={here ? `On ${name}` : `Move to ${name}`} aria-pressed={here} disabled={disabled || here} onClick={() => onMove(go)}>{label}</button>)}
+                  {onOut && <button type="button" className="pill" disabled={disabled} onClick={onOut}>I’m eating out</button>}
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+      </div>
+    </dialog>
+  )
+}

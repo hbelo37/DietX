@@ -13,7 +13,7 @@ const write = ({ value, unit }) => `${Math.round(value * 10) / 10}${unit.length 
 // One list from every ingredient in the week
 export function addUp(days) {
   const items = new Map()
-  for (const { name, amount } of days.flatMap(day => day.meals).flatMap(meal => meal.ingredients)) {
+  for (const { name, amount } of days.flatMap(day => day.meals).flatMap(meal => meal.out ? [] : meal.ingredients)) {
     const key = singular(nameOf(name))
     if (!key || key === 'water') continue
     const item = items.get(key) ?? { item: String(name).trim(), units: new Map() }
@@ -34,13 +34,6 @@ export const forPeople = (amount, people) => (!amount ? amount : String(amount).
   const value = parsed.value * people
   return parsed.unit === 'g' && value >= 1000 ? `${Math.round(value / 10) / 100}kg` : write({ ...parsed, value })
 }).join(' + '))
-
-// Puts a changed meal into the plan and brings the shopping list up to date.
-export function replaceMeal(plan, dayName, oldMeal, newMeal) {
-  const days = plan.days.map(day => day.day === dayName ? { ...day, meals: day.meals.map(m => m.name === oldMeal.name ? newMeal : m) } : day)
-  // Older plans came with a list written by the AI, which can only be adjusted.
-  return { ...plan, days, groceryList: plan.listFromMeals ? addUp(days) : swapGroceries(plan.groceryList, oldMeal, newMeal) }
-}
 
 // Keeps the shopping list right after a swap: takes off the old meal's ingredients and adds the new one's.
 // When names or units don't match, nothing is taken off, so the list may hold too much but never too little.

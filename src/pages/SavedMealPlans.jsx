@@ -10,7 +10,7 @@ export default function SavedMealPlans() {
   const { storeMealPlan, deleteMealPlan } = useAuth()
   const { plans, setPlans, error } = usePlans()
   const location = useLocation()
-  // Today can link straight to one plan
+  // The home screen can link straight to one plan
   const [viewingId, setViewingId] = useState(location.state?.planId ?? null)
 
   const view = (id) => {
@@ -43,17 +43,17 @@ export default function SavedMealPlans() {
   return (
     <AppShell>
       <main className="page">
-        <h1>Plans</h1>
+        <div className="plan-head"><h1>Plans</h1></div>
         <Notice>{error}</Notice>
         {!plans && !error && <p className="empty-note" role="status">Loading…</p>}
         {plans?.length === 0 && (
           <section className="empty">
             <h2>No saved plans yet</h2>
-            <p className="muted">Every week you make is kept here.</p>
-            <Link to="/onboarding" className="btn">Build my week</Link>
+            <p className="muted">Every plan you make is kept here.</p>
+            <Link to="/onboarding" className="btn">Plan my meals</Link>
           </section>
         )}
-        {plans?.length > 0 && <div className="card">{plans.map(plan => <SavedPlanCard key={plan.id} plan={plan} onOpen={() => view(plan.id)} />)}</div>}
+        {plans?.length > 0 && <div>{plans.map(plan => <SavedPlanCard key={plan.id} plan={plan} onOpen={() => view(plan.id)} />)}</div>}
       </main>
     </AppShell>
   )

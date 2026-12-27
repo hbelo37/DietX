@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { SYSTEM_PROMPT, describeProfile, fitToTarget, markAllergens } from '../generate-plan.js'
+import { SYSTEM_PROMPT, checkPlan, describeProfile, fitToTarget, markAllergens, replaceRisky } from '../generate-plan.js'
 import { checkRecipe } from '../recipe.js'
+import { checkChanges } from '../change-week.js'
+import { pickSafe } from '../regenerate-meal.js'
 import { BadAnswerError } from './ai.js'
 
 test('the AI gets a calorie target split by meal', () => {
@@ -38,4 +40,35 @@ test('portions are resized to reach the target', () => {
   assert.deepEqual(meal.ingredients.map((i) => i.amount ?? i), ['150g', '3', 'a pinch', 'Mint'])
   assert.equal(fitToTarget({ days: [day] }, { calories: 500 }).days[0].meals[0].ingredients[0].amount, '100g')
   assert.equal(fitToTarget({ days: [day] }, { why: 'x' }).days[0], day)
+})
+
+test('known macros go straight to the AI', () => {
+  assert.match(describeProfile({ macros: { protein: 180, carbs: 230, fat: 62 }, mealsPerDay: '3' }), /Daily target: 2198 kcal, 180g protein, 230g carbs, 62g fat/)
+})
+
+test('days are named as asked, and missing days are caught', () => {
+  const meals = [{ name: 'Dal' }]
+  assert.deepEqual(checkPlan({ days: [{ meals }, { day: 'x', meals }, { meals }] }, ['Friday', 'Saturday']).days.map((d) => d.day), ['Friday', 'Saturday'])
+  assert.throws(() => checkPlan({ days: [{ meals }] }), BadAnswerError)
+})
+
+test('a risky meal becomes a safe one of the same kind', () => {
+  const dish = (name, type = 'LUNCH') => ({ name, type, calories: 400, protein: 20, carbs: 50, fat: 13, ingredients: [{ name, amount: '100g' }] })
+  const plan = markAllergens({ days: [{ day: 'Monday', meals: [dish('Paneer tikka')] }, { day: 'Tuesday', meals: [dish('Rajma')] }] }, ['Dairy'])
+  const { days, replaced } = replaceRisky(plan)
+  assert.equal(replaced, 1)
+  assert.equal(days[0].meals[0].name, 'Rajma')
+  assert.deepEqual(replaceRisky(markAllergens({ days: [{ day: 'Monday', meals: [dish('Paneer tikka')] }] }, ['Dairy'])).days[0].meals[0].allergens, ['Dairy'])
+})
+
+test('swaps are safe and sized to the old meal', () => {
+  const meals = [{ name: 'Egg curry', protein: 20, carbs: 20, fat: 10, ingredients: [{ name: 'Eggs', amount: '2' }] }, { name: 'Dal', protein: 20, carbs: 50, fat: 10, ingredients: [{ name: 'Toor dal', amount: '60g' }] }, null]
+  const safe = pickSafe(meals, ['Eggs'], 555)
+  assert.deepEqual(safe.map((m) => [m.name, m.calories, m.ingredients[0].amount]), [['Dal', 555, '90g']])
+})
+
+test('only known and safe changes are applied', () => {
+  const answer = { changes: [{ day: 'Monday', do: 'explode' }, { day: 'Friday', meal: 'DINNER', do: 'skip' }, { day: 'Monday', meal: 'LUNCH', do: 'replace', new: { name: 'Egg rice', ingredients: [] } }], leaveOut: ['onion'] }
+  const { changes, leaveOut, refused } = checkChanges(answer, ['Eggs'])
+  assert.deepEqual([changes.length, leaveOut, refused], [1, ['onion'], 1])
 })

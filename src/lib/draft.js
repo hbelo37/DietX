@@ -49,6 +49,6 @@ export function clearDraft() {
   } catch { /* storage is blocked, so there is nothing to clear */ }
 }
 
-// Allergies come last, so having them means every needed question was answered.
+// With allergies answered they are at, or close to, the end. The questions open at the first one still missing.
 export const guestIsReady = () => Boolean(readGuest()?.allergies?.length)
 export const afterSignIn = () => (guestIsReady() ? '/onboarding?step=review' : '/dashboard')
