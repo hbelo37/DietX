@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { regenerateMeal } from '../lib/regenerateMeal'
+import { regenerateMeal, writeRecipe } from '../lib/regenerateMeal'
 import { cleanPlan, nextMeal, todayName } from '../lib/nutrition'
-import { swapGroceries } from '../lib/groceries'
+import { replaceMeal } from '../lib/groceries'
 import { clearTicks, dateKey, useTicks } from '../lib/ticks'
+import Overview from '../components/Overview'
 import Groceries from '../components/Groceries'
 import DayView, { SwapSheet, WeekStrip } from '../components/DayView'
 import { AppShell, Icon, Sheet } from '../components/ui'
@@ -34,10 +35,10 @@ export default function MealPlan({ plan: initialPlan, planId, today, title = 'Yo
   const [plan, setPlan] = useState(() => cleanPlan(initialPlan))
   const todayIndex = plan.days.findIndex(d => d.day === todayName())
   const [dayIndex, setDayIndex] = useState(Math.max(todayIndex, 0))
-  const [tab, setTab] = useState('meals')
+  const [tab, setTab] = useState(onRegeneratePlan ? 'week' : 'meals')
   const [version, setVersion] = useState(0)
   const [swap, setSwap] = useState(null)
-  const [swappingMeal, setSwappingMeal] = useState(null)
+  const [working, setWorking] = useState(null)
   const [stored, setStored] = useState(planId ? 'yes' : 'no')
   const [regeneratingPlan, setRegeneratingPlan] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -95,26 +96,41 @@ export default function MealPlan({ plan: initialPlan, planId, today, title = 'Yo
     }
 
     setSwap(null)
-    setSwappingMeal({ day: dayName, name: meal.name })
+    setWorking({ day: dayName, name: meal.name, kind: 'swap' })
     try {
       const answer = await regenerateMeal(meal, reason, dietary)
       const newMeal = cleanPlan({ days: [{ meals: [answer] }] }).days[0].meals[0]
-      replacePlan({
-        ...plan,
-        dietary,
-        groceryList: swapGroceries(plan.groceryList, meal, newMeal),
-        days: plan.days.map(day =>
-          day.day === dayName
-            ? { ...day, meals: day.meals.map(m => m.name === meal.name ? newMeal : m) }
-            : day
-        )
-      }, `Swapped to ${newMeal.name}`)
+      replacePlan(replaceMeal({ ...plan, dietary }, dayName, meal, newMeal), `Swapped to ${newMeal.name}`)
     } catch (err) {
       console.error('Regeneration error:', err)
       showToast(err.message || 'Failed to regenerate meal. Try again.', { type: 'error' })
     } finally {
-      setSwappingMeal(null)
+      setWorking(null)
     }
+  }
+
+  // Asked for one meal at a time, and kept with the plan so it is only written once.
+  const handleRecipe = async (dayName, meal) => {
+    setToast(null)
+    setWorking({ day: dayName, name: meal.name, kind: 'recipe' })
+    try {
+      const recipe = await writeRecipe(meal, plan.dietary)
+      const nextPlan = replaceMeal(plan, dayName, meal, { ...meal, ...recipe })
+      setPlan(nextPlan)
+      store(nextPlan)
+    } catch (err) {
+      console.error('Recipe error:', err)
+      showToast(err.message || 'Failed to write the recipe. Try again.', { type: 'error' })
+    } finally {
+      setWorking(null)
+    }
+  }
+
+  // Trades an ingredient for its alternative. Any recipe was written for the old one, so it goes.
+  const handleUse = (dayName, meal, index) => {
+    const { name, or } = meal.ingredients[index]
+    const ingredients = meal.ingredients.map((ing, i) => i === index ? { ...ing, name: or, or: name } : ing)
+    replacePlan(replaceMeal(plan, dayName, meal, { ...meal, ingredients, steps: undefined, tip: undefined, description: undefined }), `Using ${or} instead of ${name}`)
   }
 
   const handleRegeneratePlan = async () => {
@@ -124,6 +140,7 @@ export default function MealPlan({ plan: initialPlan, planId, today, title = 'Yo
       clearTicks(planId)
       replacePlan(nextPlan, 'Here is a new week')
       setVersion(v => v + 1)
+      setTab('week')
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (err) {
       console.error('Plan regeneration error:', err)
@@ -153,7 +170,7 @@ export default function MealPlan({ plan: initialPlan, planId, today, title = 'Yo
     }
   }
 
-  const busy = regeneratingPlan || stored === 'saving' || swappingMeal !== null
+  const busy = regeneratingPlan || stored === 'saving' || working !== null
   const day = plan.days[dayIndex]
   const ticking = today && dayIndex === todayIndex
 
@@ -187,16 +204,19 @@ export default function MealPlan({ plan: initialPlan, planId, today, title = 'Yo
           <>
             {!today && (
               <div className="tabs" role="group" aria-label="Show">
+                <button type="button" aria-pressed={tab === 'week'} onClick={() => setTab('week')}>Overview</button>
                 <button type="button" aria-pressed={tab === 'meals'} onClick={() => setTab('meals')}>Meals</button>
                 <button type="button" aria-pressed={tab === 'groceries'} onClick={() => setTab('groceries')}>Groceries</button>
               </div>
             )}
+            {tab === 'week' && <Overview plan={plan} onOpen={(i) => { setDayIndex(i); setTab('meals'); window.scrollTo(0, 0) }} />}
             <div hidden={tab !== 'meals'}>
               <WeekStrip days={plan.days} index={dayIndex} onPick={setDayIndex} />
               <DayView
                 key={`${version}-${dayIndex}`} day={day}
                 next={ticking ? nextMeal(day.meals, eaten) : null} eaten={ticking ? eaten : undefined} onEat={ticking ? toggleEaten : undefined}
-                onSwap={(meal) => setSwap({ day: day.day, meal })} swapping={swappingMeal?.day === day.day ? swappingMeal.name : null} disabled={busy}
+                onSwap={(meal) => setSwap({ day: day.day, meal })} onRecipe={(meal) => handleRecipe(day.day, meal)} onUse={(meal, i) => handleUse(day.day, meal, i)}
+                working={working?.day === day.day ? working : null} disabled={busy}
               />
             </div>
             {!today && (

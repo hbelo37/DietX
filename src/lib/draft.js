@@ -49,6 +49,6 @@ export function clearDraft() {
   } catch { /* storage is blocked, so there is nothing to clear */ }
 }
 
-// The budget question comes last, so having it means every question was answered.
-export const guestIsReady = () => Boolean(readGuest()?.budget)
+// Allergies come last, so having them means every needed question was answered.
+export const guestIsReady = () => Boolean(readGuest()?.allergies?.length)
 export const afterSignIn = () => (guestIsReady() ? '/onboarding?step=review' : '/dashboard')

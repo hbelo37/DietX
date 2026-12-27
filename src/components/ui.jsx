@@ -14,6 +14,7 @@ const icons = {
   today: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4.5" /></>,
   plans: <><rect x="4" y="4" width="16" height="16" rx="3" /><line x1="4" y1="10" x2="20" y2="10" /><line x1="10" y1="10" x2="10" y2="20" /></>,
   basket: <><path d="M4 10h16l-1.5 9.5h-13z" /><path d="M8.5 10 12 4l3.5 6" /></>,
+  recipe: <><path d="M6 11a4 4 0 1 1 2.5-7 4 4 0 0 1 7 0A4 4 0 1 1 18 11v9H6z" /><line x1="6" y1="16" x2="18" y2="16" /></>,
   share: <><path d="M5 12v8h14v-8" /><polyline points="8 7 12 3 16 7" /><line x1="12" y1="3" x2="12" y2="15" /></>,
   save: <path d="M6 3h12v18l-6-4.5L6 21z" />,
   download: <><path d="M4 16v4h16v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></>,

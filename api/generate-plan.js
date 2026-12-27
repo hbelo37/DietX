@@ -1,3 +1,5 @@
+import { dailyTarget } from '../src/lib/target.js'
+import { findAllergens } from './_lib/allergens.js'
 import { BadAnswerError, HttpError, callGroq, handlePost, parseJsonObject, withRetry } from './_lib/ai.js'
 
 export const config = { maxDuration: 60 }
@@ -10,76 +12,54 @@ const goalLabels = {
   energy: 'More energy',
 }
 
-const SYSTEM_PROMPT = `You are an expert nutritionist and professional chef. Generate a highly varied, creative and detailed 7-day meal plan.
+export const SYSTEM_PROMPT = `You are an expert nutritionist and chef. Plan 7 days of meals, Monday to Sunday.
 
-VARIETY RULES - STRICTLY FOLLOW:
-- Every single meal across all 7 days must be UNIQUE - never repeat the same dish twice
-- Use loved foods in different preparations each day. Example: if they love chicken → Monday=Grilled Chicken Bowl, Tuesday=Chicken Curry, Wednesday=Chicken Stir Fry, Thursday=Lemon Herb Baked Chicken, Friday=Chicken Soup
-- Vary cooking styles daily: grilling, baking, stir-frying, steaming, slow cooking, sauteing
-- Vary cuisines across the week: Indian, Mediterranean, Asian, Mexican, Middle Eastern, Continental
-- Breakfast must never repeat: rotate between egg dishes, porridges, smoothie bowls, parathas, toasts, idli, upma, omelettes, pancakes
+MEALS
+- Never repeat a dish. Vary the cuisine, cooking style and main protein through the week, using foods they love in different ways.
+- Name real dishes that can be cooked within the time given.
+- NEVER use their allergens or disliked foods, or anything made from them, and always follow their diet type.
+- Respect health conditions, for example low sugar and slow carbs for diabetes, low salt for high blood pressure.
+- Keep to the budget. Reuse ingredients across the week so little is wasted.
 
-GOAL-BASED NUTRITION RULES:
-- If goals include "Lose weight": calorie deficit, high fiber, low refined carbs, lean proteins
-- If goals include "Gain muscle": calorie surplus, high protein (2g per kg bodyweight), complex carbs around workouts
-- If goals include "Maintain weight": balanced macros, maintenance calories
-- If goals include "Eat healthier": whole foods, minimal processed ingredients, rich in micronutrients
-- If goals include "More energy": complex carbs, iron-rich foods, B-vitamin sources, avoid sugar spikes
-- If multiple goals selected, balance the nutrition approach to serve all goals simultaneously
+NUMBERS
+- Hit the calories given for each meal type, and the daily protein, carbs and fat, within 5%. Choose portion sizes that really add up to them.
+- calories must equal protein x 4 + carbs x 4 + fat x 9.
 
-RECIPE RULES - BE VERY SPECIFIC:
-- Description must be a clear step-by-step mini recipe of 2-3 short sentences
-- Always mention exact cooking technique, time and temperature
-- Good example: "Heat 10g oil in pan over medium heat. Add 5g minced garlic, sauté 30 seconds. Add 150g chicken breast cubed, season with 3g cumin and 2g paprika, cook 8 minutes until golden. Serve over 120g cooked rice garnished with fresh coriander."
-- Bad example (never do this): "Cook chicken with spices and serve with rice"
+INGREDIENTS
+- 4 to 6 for each meal, for one person, raw weight in grams ("120g"). Only countable foods use a plain number ("2").
+- Use the same name for the same food all week.
+- Give the main 1 or 2 ingredients of each meal an "or": something else that works in the same dish, in the same amount, with similar nutrition. It must also fit their allergies and diet.
 
-STRICT MEASUREMENT RULES:
-- Use grams for all weighed ingredients: meats, vegetables, grains, dairy, oils, spices, liquids
-- Use whole numbers for countable items: eggs ("2 eggs"), roti ("2 rotis"), banana ("1 banana")
-- Never use cups, bowls, tablespoons, teaspoons or any volumetric measurement
-- Grocery list must follow same rules
+Do NOT write recipes or cooking steps.
+Return ONLY JSON on a single line, in this format:
+{"summary":"2 sentences on why this week suits this person","prep":["3 short things to prepare ahead, naming the days they are for"],"days":[{"day":"Monday","whyThisWorks":"One short sentence","meals":[{"type":"BREAKFAST","name":"Dish","ingredients":[{"name":"Paneer","amount":"100g","or":"Tofu"},{"name":"Spinach","amount":"80g"}],"calories":400,"protein":30,"carbs":45,"fat":11,"fiber":7,"prepTime":15}]}]}`
 
-IMPORTANT FOR JSON VALIDITY:
-- Keep descriptions to max 3 short sentences to avoid response cutoff
-- Keep ingredient lists to max 6 items per meal
-- Output compact JSON on a single line, with no indentation or line breaks
-- Return ONLY valid JSON, no extra text before or after
-
-Return ONLY valid JSON in this exact format:
-{
-  "summary": "2-3 sentence explanation of why this plan works for this person",
-  "groceryList": [{"item": "Chicken breast", "amount": "500g"}],
-  "days": [
-    {
-      "day": "Monday",
-      "meals": [
-        {
-          "type": "BREAKFAST",
-          "name": "Meal name",
-          "description": "Step by step cooking instructions here, 2-3 short sentences",
-          "ingredients": [{"name": "ingredient", "amount": "150g"}],
-          "calories": 400,
-          "protein": 30,
-          "carbs": 45,
-          "fat": 12,
-          "prepTime": 10
-        }
-      ],
-      "whyThisWorks": "One sentence explanation for this day"
-    }
-  ]
+// How a day's calories are shared out
+const MEALS = {
+  2: { LUNCH: 0.5, DINNER: 0.5 },
+  3: { BREAKFAST: 0.28, LUNCH: 0.38, DINNER: 0.34 },
+  4: { BREAKFAST: 0.25, LUNCH: 0.33, SNACK: 0.12, DINNER: 0.3 },
+  5: { BREAKFAST: 0.22, 'MORNING SNACK': 0.1, LUNCH: 0.3, 'EVENING SNACK': 0.1, DINNER: 0.28 },
 }
-Include breakfast, lunch, dinner and snacks based on meals per day. Strictly avoid disliked foods and allergens. Incorporate loved foods creatively.`
+
+function describeTarget(p) {
+  const meals = MEALS[p.mealsPerDay] ?? MEALS[3]
+  const target = dailyTarget(p)
+  if (!target?.calories) return `Meals each day: ${Object.keys(meals).join(', ')}\nDaily target: enough food for their age and situation. Do not restrict calories.`
+  return `Meals each day: ${Object.entries(meals).map(([type, share]) => `${type} ${Math.round(target.calories * share)} kcal`).join(', ')}
+Daily target: ${target.calories} kcal, ${target.protein}g protein, ${target.carbs}g carbs, ${target.fat}g fat`
+}
 
 const text = (value, max = 60) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
 const list = (value) => (Array.isArray(value) ? value : []).slice(0, 20).map((v) => text(v)).filter(Boolean).join(', ')
 
-function describeProfile(p) {
+export function describeProfile(p) {
   const goals = Array.isArray(p.goals) ? p.goals : p.goal ? [p.goal] : []
   return `
 Age: ${text(p.age)}, Gender: ${text(p.gender)}, Height: ${text(p.height)}cm, Weight: ${text(p.weight)}kg
 Goals: ${list(goals.map((g) => goalLabels[g] || g)) || 'General health'}, Activity: ${text(p.activity)}
-Max cooking time: ${text(p.cookingTime)} mins, Meals per day: ${text(p.mealsPerDay)}
+${describeTarget(p)}
+Max cooking time: ${text(p.cookingTime)} mins
 Foods they love: ${list(p.lovedFoods) || 'none'}
 Foods they dislike: ${list(p.dislikedFoods) || 'none'}
 Diet type: ${text(p.dietType)}, Allergies: ${list(p.allergies) || 'none'}
@@ -95,17 +75,71 @@ export function checkPlan(plan) {
   return plan
 }
 
+const num = (value) => Number.parseFloat(value) || 0
+
+function resize(amount, by) {
+  const match = /^\s*(\d+(?:\.\d+)?)\s*(g|ml)?\s*$/i.exec(amount ?? '')
+  if (!match) return amount
+  const value = Number(match[1]) * by
+  if (!match[2]) return String(Math.max(Math.round(value), 1))
+  return `${value < 20 ? Math.max(Math.round(value), 1) : Math.round(value / 5) * 5}${match[2]}`
+}
+
+// AI models are poor at adding up a day. When one misses the target, every portion that day grows or shrinks to match.
+export function fitToTarget(plan, target) {
+  if (!target?.calories) return plan
+  return {
+    ...plan,
+    days: plan.days.map((day) => {
+      const energy = (meal) => num(meal.protein) * 4 + num(meal.carbs) * 4 + num(meal.fat) * 9 || num(meal.calories)
+      const total = day.meals.reduce((sum, meal) => sum + energy(meal), 0)
+      const ratio = total > 0 ? target.calories / total : 1
+      const by = Math.abs(ratio - 1) > 0.04 ? Math.min(Math.max(ratio, 0.6), 1.6) : 1
+      return {
+        ...day,
+        meals: day.meals.map((meal) => ({
+          ...meal,
+          calories: Math.round(energy(meal) * by),
+          ...Object.fromEntries(['protein', 'carbs', 'fat', 'fiber'].map((key) => [key, Math.round(num(meal[key]) * by)])),
+          ingredients: (Array.isArray(meal.ingredients) ? meal.ingredients : []).filter(Boolean).map((ing) => (by !== 1 && ing.amount ? { ...ing, amount: resize(ing.amount, by) } : ing)),
+        })),
+      }
+    }),
+  }
+}
+
+// The AI is told to avoid allergens, but it can slip. Meals that look risky are marked, so the app can warn about them.
+export function markAllergens(plan, allergies) {
+  if (allergies.length === 0) return plan
+  return {
+    ...plan,
+    days: plan.days.map((day) => ({
+      ...day,
+      meals: day.meals.map((meal) => {
+        const allergens = findAllergens(meal, allergies)
+        const ingredients = (Array.isArray(meal.ingredients) ? meal.ingredients : []).map((ing) => {
+          if (!ing?.or || findAllergens({ name: ing.or }, allergies).length === 0) return ing
+          return { ...ing, or: undefined }
+        })
+        return { ...meal, ingredients, ...(allergens.length > 0 && { allergens }) }
+      }),
+    })),
+  }
+}
+
 export default handlePost(async (body) => {
   const { profile } = body
   if (!profile || typeof profile !== 'object' || !profile.budget) throw new HttpError(400, 'Missing profile details')
+  const allergies = (Array.isArray(profile.allergies) ? profile.allergies : []).slice(0, 20).map((a) => text(a)).filter(Boolean)
 
-  return withRetry(async () => checkPlan(parseJsonObject(await callGroq({
+  const plan = await withRetry(async () => checkPlan(parseJsonObject(await callGroq({
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },
-      { role: 'user', content: `Generate a 7-day meal plan for: ${describeProfile(profile)}` },
+      { role: 'user', content: `Plan the week for: ${describeProfile(profile)}` },
     ],
     temperature: 0.8,
     // Prompt + this must stay under 8,000: Groq's free-tier tokens-per-minute limit for this model
     max_completion_tokens: 6500,
   }, 'The meal plan was too long and got cut off. Please try again, or choose fewer meals per day.'))))
+  return markAllergens(fitToTarget(plan, dailyTarget(profile)), allergies)
 })

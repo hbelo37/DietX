@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { byAisle } from '../lib/groceries'
-import { useTicks } from '../lib/ticks'
+import { byAisle, forPeople } from '../lib/groceries'
+import { usePeople, useTicks } from '../lib/ticks'
 import { Icon } from './ui'
 
 // The amount is part of the tick, so an item is unticked when a swap changes how much you need.
 const tickOf = (item) => `${item.item} ${item.amount ?? ''}`.trim()
 
-export default function Groceries({ items, planId, preview }) {
+export default function Groceries({ items: list, planId, preview }) {
+  const [people, setPeople] = usePeople(planId)
+  const items = list.map(item => ({ ...item, amount: forPeople(item.amount, people) }))
   const [ticked, toggle] = useTicks(planId, 'bought')
   const [copied, setCopied] = useState('')
   const left = items.filter(item => !ticked.includes(tickOf(item)))
@@ -27,6 +29,12 @@ export default function Groceries({ items, planId, preview }) {
 
   return (
     <section className="groceries" aria-label="Weekly grocery list">
+      {!preview && (
+        <div className="people">
+          <p id="people">Cooking for</p>
+          <div className="tabs" role="group" aria-labelledby="people">{[1, 2, 3, 4, 5, 6].map(n => <button type="button" key={n} aria-pressed={people === n} aria-label={n === 1 ? '1 person' : `${n} people`} onClick={() => setPeople(n)}>{n}</button>)}</div>
+        </div>
+      )}
       <div className="grocery-count">
         <p role="status">{left.length > 0 ? <><strong>{left.length}</strong> left to buy</> : 'Everything is bought'}</p>
         {!preview && left.length > 0 && <button type="button" className="text-btn" onClick={share}><Icon name="share" />{copied || 'Share list'}</button>}

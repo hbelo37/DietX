@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf'
 import html2canvas from 'html2canvas'
-import { dayTotals } from './nutrition'
+import { cookingSteps, dayTotals } from './nutrition'
 
 const mealType = (type) => String(type ?? '').charAt(0).toUpperCase() + String(type ?? '').slice(1).toLowerCase()
 
@@ -27,7 +27,7 @@ export async function exportPdf(plan) {
             <div style="font-size:12px;color:#777777;">${esc(mealType(meal.type))} · ${esc(meal.prepTime)} min</div>
             <h3 style="${serif}font-size:20px;margin:3px 0 8px;">${esc(meal.name)}</h3>
             <div>${macros(meal)}</div>
-            <p style="font-size:13px;color:#666666;margin:4px 0 10px;">${esc(meal.description)}</p>
+            <p style="font-size:13px;color:#666666;margin:4px 0 10px;">${esc(cookingSteps(meal).join(' '))}</p>
             <div>${(meal.ingredients ?? []).map(ing => chip(`${ing.name} ${ing.amount ?? ''}`, '#f1f0ed', '#161616')).join('')}</div>
           </div>
         `).join('')}

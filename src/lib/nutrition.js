@@ -14,6 +14,7 @@ export function cleanPlan(plan) {
         protein: Math.round(num(meal.protein)),
         carbs: Math.round(num(meal.carbs)),
         fat: Math.round(num(meal.fat)),
+        fiber: Math.round(num(meal.fiber)),
         ingredients: array(meal.ingredients).filter(Boolean).map((ing) => (typeof ing === 'object' ? ing : { name: ing })),
       })),
     })),
@@ -40,13 +41,14 @@ export function energySplit({ protein, carbs, fat }) {
   return parts.map((part) => (total ? part / total : 0))
 }
 
-export const cookingSteps = (text) => String(text ?? '').split(/(?<=[.!?])\s+(?=[A-Z])/).map((s) => s.trim()).filter(Boolean)
+// Recipes are written when asked for. Older plans have theirs in the description.
+export const cookingSteps = ({ steps, description }) => array(steps).length > 0 ? steps.map(String) : String(description ?? '').split(/(?<=[.!?])\s+(?=[A-Z])/).map((s) => s.trim()).filter(Boolean)
 
 export const todayName = () => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date().getDay()]
 
 // The first meal not eaten yet that is usually still ahead at this hour
 export function nextMeal(meals, eaten = []) {
-  const until = { breakfast: 11, lunch: 15, snack: 18, dinner: 23 }
+  const until = { breakfast: 11, 'morning snack': 12, lunch: 15, 'evening snack': 18, snack: 18, dinner: 23 }
   const hour = new Date().getHours()
   return meals.findIndex((meal, i) => !eaten.includes(i) && hour < (until[String(meal.type).toLowerCase()] ?? 0))
 }

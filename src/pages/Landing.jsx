@@ -20,7 +20,9 @@ const goals = [['lose', 'Lose weight'], ['muscle', 'Gain muscle'], ['healthy', '
 const questions = [
   ['Do I need an account?', 'Not to answer the questions. You create one at the end, so your week can be made and kept.'],
   ['Can I change a meal I don’t like?', 'Yes. Tap Swap on any meal and say why. You get a different dish, and the day’s numbers and grocery list update. You can undo it too.'],
-  ['Does it handle allergies?', 'Your allergies go into every plan and every swap. AI can make mistakes, so always check ingredients and labels yourself.'],
+  ['Do I get recipes?', 'Yes, when you want one. Each meal shows what goes in it and what you can use instead. Tap Get the recipe and it is written for you.'],
+  ['How are my calories worked out?', 'From your age, height, weight, activity and goal, using the Mifflin-St Jeor equation. It is an estimate for healthy adults.'],
+  ['Does it handle allergies?', 'Your allergies go into every plan, swap and recipe. AI can make mistakes, so always check ingredients and labels yourself.'],
   ['Which diets can I choose?', 'No restrictions, vegetarian, vegan, keto, paleo and Mediterranean. You can also list foods you never want to see.'],
   ['Can I use the plan offline?', 'Export the whole week as a PDF to print or keep on your phone.'],
   ['Is this medical advice?', 'No. DietX gives meal ideas. If you have a health condition, talk to a doctor or dietitian first.'],
@@ -36,7 +38,8 @@ function Phone({ title, side, children }) {
 
 // The real app screens, running on an example week
 function Demo() {
-  const [week, setWeek] = useState(sampleWeek)
+  // As in the app, a recipe shows only when you ask for it
+  const [week, setWeek] = useState(() => sampleWeek.map(d => ({ ...d, meals: d.meals.map(({ description, ...meal }) => ({ ...meal, recipe: description })) })))
   const [index, setIndex] = useState(0)
   const [swap, setSwap] = useState(null)
   const [eaten, setEaten] = useState({ 0: [0] })
@@ -44,7 +47,7 @@ function Demo() {
 
   const doSwap = () => {
     const used = new Set(day.meals.map(m => m.name))
-    const choices = sampleWeek.flatMap(d => d.meals).filter(m => m.type === swap.type && !used.has(m.name))
+    const choices = week.flatMap(d => d.meals).filter(m => m.type === swap.type && !used.has(m.name))
     const replacement = choices[(index + 1) % choices.length]
     setWeek(week.map((d, i) => i === index ? { ...d, meals: d.meals.map(m => m.name === swap.name ? replacement : m) } : d))
     setSwap(null)
@@ -56,7 +59,7 @@ function Demo() {
       <Phone title={day.day}>
         <WeekStrip days={week} index={index} onPick={setIndex} />
         <DayView
-          key={index} day={day} onSwap={setSwap} eaten={eaten[index] ?? []}
+          key={index} day={day} onSwap={setSwap} onRecipe={(meal) => setWeek(week.map(d => ({ ...d, meals: d.meals.map(m => m.name === meal.name ? { ...m, description: m.recipe } : m) })))} eaten={eaten[index] ?? []}
           onEat={(i) => setEaten(prev => {
             const list = prev[index] ?? []
             return { ...prev, [index]: list.includes(i) ? list.filter(x => x !== i) : [...list, i] }
@@ -89,19 +92,19 @@ export default function Landing() {
       <main>
         <section className="hero">
           <h1>A week of meals that fits you</h1>
-          <p>Answer a few questions. DietX uses AI to plan seven days of food, with calories, macros and one grocery list.</p>
+          <p>Five quick questions. DietX uses AI to plan seven days of food, with calories, macros and one grocery list.</p>
           <h2 id="goal">What do you want from your food?</h2>
           <div className="pills" role="group" aria-labelledby="goal">{goals.map(([id, label]) => <button type="button" key={id} className="pill" onClick={() => start(id)}>{label}<Icon name="next" /></button>)}</div>
         </section>
         <Demo />
-        <p className="fine">Example week. Tick off a meal, or open one to swap it.</p>
+        <p className="fine">Example week. Tick off a meal, or open one for its recipe.</p>
 
         <section className="block" id="how">
           <h2>From your answers to your kitchen</h2>
           <div className="features">
             <article className="card">
               <h3>Built from your answers</h3>
-              <p>Your body, goals, taste, budget and time to cook shape every meal.</p>
+              <p>Your body, activity and goal set a daily target. Your week is planned around it.</p>
               <ul className="rows">{answers.slice(0, 4).map(([k, v]) => <li key={k}><span>{k}</span><span>{v}</span></li>)}</ul>
             </article>
             <article className="card">

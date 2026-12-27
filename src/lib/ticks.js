@@ -25,6 +25,18 @@ export function useTicks(planId, name, initial = []) {
   return [ticked, toggle]
 }
 
+export function usePeople(planId) {
+  const [people, setPeople] = useState(() => (planId && read(planId).people) || 1)
+  const change = (count) => {
+    setPeople(count)
+    if (!planId) return
+    try {
+      localStorage.setItem(keyFor(planId), JSON.stringify({ ...read(planId), people: count }))
+    } catch { /* storage is blocked, so this lasts until the page closes */ }
+  }
+  return [people, change]
+}
+
 export function clearTicks(planId) {
   try { localStorage.removeItem(keyFor(planId)) } catch { /* nothing to clear */ }
 }

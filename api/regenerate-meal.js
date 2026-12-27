@@ -1,4 +1,5 @@
 import { HttpError, callGroq, handlePost, parseJsonObject, withRetry } from './_lib/ai.js'
+import { markAllergens } from './generate-plan.js'
 import { findAllergens } from './_lib/allergens.js'
 
 export const config = { maxDuration: 60 }
@@ -25,18 +26,22 @@ Dietary needs - these override the reason above:
 - Diet type: ${text(dietary.dietType, 60) || 'none'}
 - Health conditions: ${list(dietary.conditions).join(', ') || 'none'}
 - Foods they dislike: ${list(dietary.dislikedFoods).join(', ') || 'none'}
+${Number(meal.calories) > 0 ? `
+Keep it close to ${Math.round(meal.calories)} kcal and ${Math.round(Number(meal.protein) || 0)}g protein, unless the reason asks for something else.` : ''}
+Ingredients are for one person, 4 to 6 of them, in grams ("120g") or a plain number for countable foods ("2").
+Give the main 1 or 2 an "or": something else that works in the same dish and also fits their needs. Do not write a recipe.
 
 Return ONLY a valid JSON object with exactly these fields:
 {
   "name": "meal name",
   "type": "${type}",
-  "description": "short description",
   "calories": number,
   "protein": number,
   "carbs": number,
   "fat": number,
+  "fiber": number,
   "prepTime": number,
-  "ingredients": [{"name": "ingredient", "amount": "quantity"}]
+  "ingredients": [{"name": "ingredient", "amount": "120g", "or": "alternative"}]
 }
 
 Do not include any explanation, markdown, or extra text. Only return the JSON object.`
@@ -48,7 +53,7 @@ Do not include any explanation, markdown, or extra text. Only return the JSON ob
     if (!newMeal.name) throw new HttpError(502, 'The AI returned an incomplete meal. Please try again.')
 
     const found = findAllergens(newMeal, allergies)
-    if (found.length === 0) return newMeal
+    if (found.length === 0) return markAllergens({ days: [{ meals: [newMeal] }] }, allergies).days[0].meals[0]
     console.warn('Rejected a swap containing an allergen')
     warning = `\n\nYour last suggestion, "${text(newMeal.name, 150)}", was rejected because it may contain: ${found.join(', ')}. Suggest something completely different.`
   }

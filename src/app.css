@@ -160,9 +160,18 @@ input:-webkit-autofill { -webkit-text-fill-color: var(--ink); box-shadow: inset 
 .meal-name { display: block; line-height: 1.35; overflow-wrap: anywhere; }
 .meal-meta { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--muted); font-size: 13px; font-weight: 400; }
 .meal-meta .next { color: var(--accent); }
+.meal-meta .warn { color: var(--fat); }
 .meal-kcal { white-space: nowrap; }
 .meal-body { display: grid; gap: 16px; padding: 2px 14px 16px 62px; align-items: start; }
-.meal-body .btn { justify-self: start; grid-column: 1 / -1; min-height: 40px; padding: 8px 14px; font-size: 14px; }
+.meal-body h4 { margin-bottom: 2px; color: var(--muted); font-size: 13px; font-weight: 400; }
+.meal-body > .notice, .meal-actions { grid-column: 1 / -1; }
+.meal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rows em { color: var(--muted); font-style: normal; }
+.or { display: inline-flex; align-items: center; gap: 5px; margin: -6px 0 -6px 8px; padding: 6px 10px; border-radius: 9px; background: var(--raised); color: var(--muted); font-size: 13px; line-height: 1.4; text-align: left; vertical-align: middle; }
+.or:hover { color: var(--ink); }
+.or .icon { width: 13px; height: 13px; }
+.tip { margin-top: 12px; color: var(--muted); font-size: 14px; }
+.meal-body .btn { min-height: 40px; padding: 8px 14px; font-size: 14px; }
 .meal-body .btn .icon { width: 16px; height: 16px; }
 .rows li { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; font-size: 14px; }
 .rows li + li { border-top: 1px solid var(--line); }
@@ -172,7 +181,32 @@ input:-webkit-autofill { -webkit-text-fill-color: var(--ink); box-shadow: inset 
 .steps li::before { content: counter(step); position: absolute; left: 0; color: var(--muted); }
 .why { padding: 12px 14px 0; color: var(--muted); font-size: 14px; }
 
+/* The week at a glance */
+.overview { display: grid; gap: 12px; }
+.overview > .muted { padding: 4px 2px 0; font-size: 13px; }
+.overview .week-card { margin: 0; }
+.big { margin: 4px 0 0; color: var(--muted); }
+.big strong { font-size: 32px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.2; color: var(--ink); }
+.big span { display: block; font-size: 14px; }
+.overview .macros + .muted { margin-top: 12px; font-size: 14px; }
+.week-chart button { width: 100%; padding: 4px 0; border-radius: 8px; }
+.week-chart button:hover { background: var(--raised); }
+.overview-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; align-items: start; }
+.facts { padding: 18px 16px 8px; }
+.facts h2 { margin-bottom: 6px; font-size: 15px; }
+.facts li + li { border-top: 1px solid var(--line); }
+.facts ul > li:not(:has(button)), .facts li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 8px 0; font-size: 14px; text-align: left; }
+.facts li span { flex: 0 0 104px; color: var(--muted); }
+.facts li b { flex: 1; font-weight: 400; }
+.facts li i { color: var(--muted); font-style: normal; white-space: nowrap; }
+.facts li .icon { width: 14px; height: 14px; color: var(--muted); }
+.facts .steps { padding: 4px 0 12px; }
+.facts .steps li { border: 0; }
+
 /* Groceries */
+.people { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 8px; color: var(--muted); font-size: 14px; }
+.people p { white-space: nowrap; }
+.people .tabs button { min-width: 34px; padding: 6px 0; }
 .groceries { max-width: 680px; }
 .grocery-count { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: 4px 2px 6px; color: var(--muted); font-size: 14px; }
 .grocery-count strong { font-weight: 500; color: var(--ink); }
@@ -222,7 +256,30 @@ input:checked ~ span { color: #7f8588; text-decoration: line-through; }
 .option .icon { width: 16px; height: 16px; color: var(--muted); }
 .option[aria-pressed='true'] { border-color: var(--accent); }
 .option[aria-pressed='true'] .icon { color: var(--accent); }
-.body-fields { display: grid; gap: 14px; }
+.body-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.body-fields > .tabs, .height { grid-column: 1 / -1; }
+.height .label { display: flex; justify-content: space-between; }
+.height .label button { margin: -12px 0; padding: 12px 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.feet { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.target { margin-top: 24px; }
+.target .muted { margin: 12px 0 0; font-size: 13px; }
+.is-review > h2 { margin: 32px 0 2px; }
+.is-review > h2 + .muted { font-size: 14px; }
+.health { margin-top: 32px; }
+.health .pills { margin: 14px 0 16px; }
+.extra { margin-top: 16px; }
+.extra p { margin-bottom: 6px; color: var(--muted); font-size: 13px; }
+.extra .tabs button { padding: 6px 4px; }
+.more-box { margin-top: 12px; }
+.more-box summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 16px; cursor: pointer; list-style: none; }
+.more-box summary::-webkit-details-marker { display: none; }
+.more-box summary b { flex: 1; overflow: hidden; color: var(--muted); font-size: 14px; font-weight: 400; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.more-box summary .icon { width: 16px; height: 16px; color: var(--muted); }
+.more-box[open] summary .icon { rotate: 180deg; }
+.more-box > div { padding: 4px 16px 16px; }
+.more-box .tabs { margin: 12px 0; }
+.more-box .pills + .search { margin-top: 16px; }
+.is-review > .more-box + .label { margin-top: 20px; }
 .body-fields .field { appearance: textfield; -moz-appearance: textfield; }
 .body-fields .field::-webkit-inner-spin-button { appearance: none; }
 .search { position: relative; }
@@ -233,7 +290,7 @@ input:checked ~ span { color: #7f8588; text-decoration: line-through; }
 .tags button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 12px; background: var(--raised); }
 .tags button span { color: var(--muted); }
 .review { margin-bottom: 6px; }
-.is-review .text-btn { margin-bottom: 12px; }
+.is-review .text-btn { margin-top: 4px; }
 .review li + li { border-top: 1px solid var(--line); }
 .review button { display: grid; grid-template-columns: 118px 1fr; gap: 12px; width: 100%; min-height: 44px; padding: 10px 16px; font-size: 14px; text-align: left; }
 .review span { color: var(--muted); }
@@ -337,6 +394,8 @@ input:checked ~ span { color: #7f8588; text-decoration: line-through; }
   .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
   .page { padding-top: 4px; padding-bottom: 32px; }
   .page > .tabs { max-width: none; }
+  .page > .tabs button { padding: 6px 8px; }
+  .overview .macros small { display: block; margin: 0; }
   .plan-actions { width: 100%; gap: 6px; }
   .plan-actions .btn { flex: 1 1 auto; padding: 8px 9px; font-size: 13.5px; white-space: nowrap; }
   .plan-actions .icon { display: none; }

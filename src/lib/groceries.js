@@ -1,20 +1,58 @@
-const amountOf = (text) => {
-  const match = /^\s*(\d+(?:\.\d+)?)\s*([a-z]*)/i.exec(text ?? '')
-  return match && { value: Number(match[1]), unit: match[2].toLowerCase() }
-}
 const nameOf = (name) => String(name ?? '').trim().toLowerCase()
+const singular = (word) => word.replace(/e?s$/, '')
+
+// "150g" and "2 eggs" can be added up; "a pinch" and "1/2 cup" can't. "2 eggs" of Eggs is just 2.
+function amountOf(text, name) {
+  const match = /^\s*(\d+(?:\.\d+)?)\s*([a-z ]*)$/i.exec(text ?? '')
+  if (!match) return null
+  const unit = match[2].trim().toLowerCase()
+  return { value: Number(match[1]), unit: unit.length > 2 && singular(nameOf(name)).includes(singular(unit)) ? '' : unit }
+}
+const write = ({ value, unit }) => `${Math.round(value * 10) / 10}${unit.length > 2 ? ` ${unit}` : unit}`
+
+// One list from every ingredient in the week
+export function addUp(days) {
+  const items = new Map()
+  for (const { name, amount } of days.flatMap(day => day.meals).flatMap(meal => meal.ingredients)) {
+    const key = singular(nameOf(name))
+    if (!key || key === 'water') continue
+    const item = items.get(key) ?? { item: String(name).trim(), units: new Map() }
+    items.set(key, item)
+    const parsed = amountOf(amount, name)
+    if (parsed) item.units.set(parsed.unit, (item.units.get(parsed.unit) ?? 0) + parsed.value)
+  }
+  return [...items.values()].map(({ item, units }) => ({
+    item,
+    ...(units.size > 0 && { amount: [...units].map(([unit, value]) => write({ unit, value })).join(' + ') }),
+  }))
+}
+
+// The amount to show for this many people, with large weights in kg
+export const forPeople = (amount, people) => (!amount ? amount : String(amount).split(' + ').map(part => {
+  const parsed = amountOf(part)
+  if (!parsed) return people === 1 ? part : `${part} × ${people}`
+  const value = parsed.value * people
+  return parsed.unit === 'g' && value >= 1000 ? `${Math.round(value / 10) / 100}kg` : write({ ...parsed, value })
+}).join(' + '))
+
+// Puts a changed meal into the plan and brings the shopping list up to date.
+export function replaceMeal(plan, dayName, oldMeal, newMeal) {
+  const days = plan.days.map(day => day.day === dayName ? { ...day, meals: day.meals.map(m => m.name === oldMeal.name ? newMeal : m) } : day)
+  // Older plans came with a list written by the AI, which can only be adjusted.
+  return { ...plan, days, groceryList: plan.listFromMeals ? addUp(days) : swapGroceries(plan.groceryList, oldMeal, newMeal) }
+}
 
 // Keeps the shopping list right after a swap: takes off the old meal's ingredients and adds the new one's.
 // When names or units don't match, nothing is taken off, so the list may hold too much but never too little.
 export function swapGroceries(list, oldMeal, newMeal) {
   const result = list.map(item => ({ ...item }))
   const change = (ingredient, sign) => {
-    const amount = amountOf(ingredient.amount)
+    const amount = amountOf(ingredient.amount, ingredient.name)
     const item = result.find(x => nameOf(x.item) === nameOf(ingredient.name))
-    const current = item && amountOf(item.amount)
+    const current = item && amountOf(item.amount, item.item)
     if (current && amount && current.unit === amount.unit) {
-      const value = Math.round((current.value + sign * amount.value) * 10) / 10
-      item.amount = `${Math.max(value, 0)}${current.unit}`
+      const value = current.value + sign * amount.value
+      item.amount = write({ value: Math.max(value, 0), unit: current.unit })
       if (value <= 0) item.gone = true
     } else if (sign > 0 && ingredient.name && !(item && !ingredient.amount)) {
       result.push({ item: ingredient.name, amount: ingredient.amount })

@@ -36,19 +36,19 @@ export function WeekStrip({ days, index, onPick }) {
   )
 }
 
-function Meal({ meal, open, next, eaten, onEat, onToggle, onSwap, swapping, disabled }) {
+function Meal({ meal, open, next, eaten, onEat, onToggle, onSwap, onRecipe, onUse, working, disabled }) {
   const type = String(meal.type ?? '').toLowerCase()
-  const steps = cookingSteps(meal.description)
+  const steps = cookingSteps(meal)
   const minutes = meal.prepTime && `${Number.parseInt(meal.prepTime, 10) || meal.prepTime} min`
   return (
-    <article className={`meal ${open ? 'is-open' : ''} ${eaten ? 'is-eaten' : ''}`} aria-busy={swapping}>
+    <article className={`meal ${open ? 'is-open' : ''} ${eaten ? 'is-eaten' : ''}`} aria-busy={working === 'swap'}>
       {onEat && <button type="button" className="eat" aria-pressed={eaten} aria-label={`Ate ${meal.name}`} onClick={onEat}><Icon name="check" /></button>}
       <h3>
         <button type="button" aria-expanded={open} onClick={onToggle}>
           {!onEat && <span className="meal-icon"><Icon name={mealIcons[type] ?? 'snack'} /></span>}
           <span className="meal-text">
             <span className="meal-name">{meal.name}</span>
-            <span className="meal-meta"><span className="cap">{type}</span>{minutes && <span>{minutes}</span>}{next && <span className="next">Up next</span>}</span>
+            <span className="meal-meta"><span className="cap">{type}</span>{minutes && <span>{minutes}</span>}{next && <span className="next">Up next</span>}{meal.allergens && <span className="warn">Check allergens</span>}</span>
           </span>
           <span className="meal-kcal">{kcal(meal.calories)}<small>kcal</small></span>
           <Icon name="down" />
@@ -56,9 +56,33 @@ function Meal({ meal, open, next, eaten, onEat, onToggle, onSwap, swapping, disa
       </h3>
       {open && (
         <div className="meal-body">
-          {meal.ingredients.length > 0 && <ul className="rows" aria-label="Ingredients">{meal.ingredients.map((ing, i) => <li key={i}><span>{ing.name}</span><span>{ing.amount}</span></li>)}</ul>}
-          {steps.length > 0 && <ol className="steps" aria-label="Cooking steps">{steps.map((step, i) => <li key={i}>{step}</li>)}</ol>}
-          {onSwap && <button type="button" className="btn btn-quiet" disabled={disabled} onClick={onSwap} aria-label={`Swap ${meal.name}`}><Icon name="swap" />{swapping ? 'Finding another…' : 'Swap this meal'}</button>}
+          {meal.allergens && <p className="notice">This may contain {meal.allergens.join(' and ').toLowerCase()}. Swap it, or check every ingredient first.</p>}
+          {meal.ingredients.length > 0 && (
+            <section>
+              <h4>What goes in</h4>
+              <ul className="rows" aria-label="Ingredients">
+                {meal.ingredients.map((ing, i) => (
+                  <li key={i}>
+                    <span>{ing.name}{ing.or && (onUse
+                      ? <button type="button" className="or" disabled={disabled} onClick={() => onUse(i)} aria-label={`Use ${ing.or} instead of ${ing.name}`}><Icon name="swap" />or {ing.or}</button>
+                      : <em> or {ing.or}</em>)}</span>
+                    <span>{ing.amount}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {steps.length > 0 && (
+            <section>
+              <h4>Recipe</h4>
+              <ol className="steps" aria-label="Cooking steps">{steps.map((step, i) => <li key={i}>{step}</li>)}</ol>
+              {meal.tip && <p className="tip">Tip: {meal.tip}</p>}
+            </section>
+          )}
+          <div className="meal-actions">
+            {onRecipe && steps.length === 0 && meal.ingredients.length > 0 && <button type="button" className="btn" disabled={disabled} onClick={onRecipe} aria-label={`Get the recipe for ${meal.name}`}><Icon name="recipe" />{working === 'recipe' ? 'Writing the recipe…' : 'Get the recipe'}</button>}
+            {onSwap && <button type="button" className="btn btn-quiet" disabled={disabled} onClick={onSwap} aria-label={`Swap ${meal.name}`}><Icon name="swap" />{working === 'swap' ? 'Finding another…' : 'Swap this meal'}</button>}
+          </div>
         </div>
       )}
     </article>
@@ -67,7 +91,7 @@ function Meal({ meal, open, next, eaten, onEat, onToggle, onSwap, swapping, disa
 
 // Tapping part of the gauge opens its meal, and opening a meal lights up its part.
 // With `eaten` and `onEat`, meals can be ticked off and the gauge fills up through the day.
-export default function DayView({ day, next, eaten, onEat, onSwap, swapping, disabled }) {
+export default function DayView({ day, next, eaten, onEat, onSwap, onRecipe, onUse, working, disabled }) {
   const [open, setOpen] = useState(null)
   const pick = (i) => setOpen(open === i ? null : i)
   const totals = dayTotals(day)
@@ -93,7 +117,8 @@ export default function DayView({ day, next, eaten, onEat, onSwap, swapping, dis
               <Meal
                 key={i} meal={m} next={next === i} open={open === i} onToggle={() => pick(i)}
                 eaten={Boolean(eaten?.includes(i))} onEat={onEat && (() => onEat(i))}
-                onSwap={onSwap && (() => onSwap(m))} swapping={swapping === m.name} disabled={disabled}
+                onSwap={onSwap && (() => onSwap(m))} onRecipe={onRecipe && (() => onRecipe(m))} onUse={onUse && ((ingredient) => onUse(m, ingredient))}
+                working={working?.name === m.name ? working.kind : undefined} disabled={disabled}
               />
             ))}
           </section>
