@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SYSTEM_PROMPT, checkPlan, describeProfile, fitToTarget, markAllergens, replaceRisky } from '../generate-plan.js'
 import { checkRecipe } from '../recipe.js'
+import { readChange } from '../change-meal.js'
 import { checkChanges } from '../change-week.js'
 import { pickSafe } from '../regenerate-meal.js'
 import { BadAnswerError } from './ai.js'
@@ -71,4 +72,12 @@ test('only known and safe changes are applied', () => {
   const answer = { changes: [{ day: 'Monday', do: 'explode' }, { day: 'Friday', meal: 'DINNER', do: 'skip' }, { day: 'Monday', meal: 'LUNCH', do: 'replace', new: { name: 'Egg rice', ingredients: [] } }], leaveOut: ['onion'] }
   const { changes, leaveOut, refused } = checkChanges(answer, ['Eggs'])
   assert.deepEqual([changes.length, leaveOut, refused], [1, ['onion'], 1])
+})
+
+test('a changed meal is safe, or not used', () => {
+  const dish = { name: 'Tofu bhurji', calories: 1, protein: 30, carbs: 40, fat: 10, ingredients: [{ name: 'Tofu', amount: '150g' }] }
+  const { meal, say } = readChange({ meal: dish }, 'LUNCH', ['Eggs'])
+  assert.deepEqual([meal.type, meal.calories, say], ['LUNCH', 370, 'It is now Tofu bhurji.'])
+  assert.throws(() => readChange({ meal: dish }, 'LUNCH', ['Soy']), BadAnswerError)
+  assert.deepEqual(readChange({ meal: null, note: 'That is not about food.' }, 'LUNCH', []), { meal: null, say: 'That is not about food.' })
 })

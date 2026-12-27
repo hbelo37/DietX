@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { applyChanges, fillFrom, quickChange } from './changes.js'
+import { applyChanges, fillFrom, quickChange, quickMealChange, smallIngredient } from './changes.js'
 import { sampleWeek } from './sampleWeek.js'
 
 const names = (days) => days.flatMap((day) => day.meals).map((meal) => meal.name)
@@ -41,4 +41,17 @@ test('a bad meal is filled with the same kind of meal, sized to match', () => {
   assert.deepEqual(filled, ['0-1'])
   assert.equal(days[0].meals[1].type, 'LUNCH')
   assert.ok(Math.abs(days[0].meals[1].calories - bad.calories) < 10)
+})
+
+test('one meal can be changed on its own', () => {
+  const meal = sampleWeek[1].meals[1]
+  assert.ok(quickMealChange('Smaller portion', meal).meal.calories < meal.calories)
+  assert.ok(quickMealChange('make it bigger', meal).meal.calories > meal.calories)
+  const { meal: next, say } = quickMealChange('No capsicum', meal)
+  assert.ok(!next.ingredients.some((x) => x.name === 'Capsicum'))
+  assert.equal(next.name, meal.name)
+  assert.equal(say, 'Made without capsicum.')
+  assert.equal(quickMealChange('no paneer', meal), null)
+  assert.equal(quickMealChange('make it spicy', meal), null)
+  assert.equal(smallIngredient(meal), 'Tomato')
 })

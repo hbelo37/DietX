@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { quickChange } from '../lib/changes'
+import { quickChange, quickMealChange, smallIngredient } from '../lib/changes'
 import { example } from '../lib/example'
 import { groceriesOf, tradeDays, withMeal } from '../lib/plan'
 import { whyThisMeal } from '../lib/why'
@@ -22,11 +22,20 @@ export default function Demo() {
   const [open, setOpen] = useState(null)
   const [hits, setHits] = useState([])
   const [said, setSaid] = useState('')
+  const [note, setNote] = useState(null)
   const meal = open && plan.days[open.day].meals[open.meal]
   const change = (next, message, changed) => { setPlan(next); setSaid(message); setHits(changed) }
-  const show = (d, m, swapping) => setOpen({ day: d, meal: m, swapping })
+  const show = (d, m, swapping) => { setNote(null); setOpen({ day: d, meal: m, swapping }) }
   const close = () => setOpen(null)
   const put = (next, message) => { change(withMeal(plan, open.day, open.meal, next), message, [`${open.day}-${open.meal}`]); close() }
+  // The example has no AI behind it, so it offers the changes it can make itself.
+  const small = meal && smallIngredient(meal)
+  const askMeal = (request) => {
+    const before = plan
+    const { meal: next, say } = quickMealChange(request, meal)
+    change(withMeal(plan, open.day, open.meal, next), `${plan.days[open.day].day} ${meal.type.toLowerCase()}: ${say}`, [`${open.day}-${open.meal}`])
+    setNote({ text: say, undo: () => { change(before, '', []); setNote(null) } })
+  }
   const ideas = meal && example.days.flatMap((d) => d.meals).filter((x) => x.type === meal.type && !plan.days[open.day].meals.some((y) => y.name === x.name)).slice(open.day % 3).slice(0, 3)
   const ask = (request) => { const answer = quickChange(request, plan.days); change({ ...plan, days: answer.days }, answer.say, answer.changed) }
 
@@ -58,6 +67,7 @@ export default function Demo() {
       {meal && (
         <MealSheet
           key={`${open.day}-${open.meal}`} day={plan.days[open.day].day} meal={meal} why={whyThisMeal(plan, open.day, open.meal)} others={open.swapping ? ideas : undefined} onClose={close}
+          note={note} onAsk={askMeal} asks={[small && `No ${small.toLowerCase()}`, 'Smaller portion', 'Bigger portion'].filter(Boolean)}
           onSwap={() => show(open.day, open.meal, true)} onRecipe={() => setPlan(withMeal(plan, open.day, open.meal, { ...meal, description: meal.recipe }))}
           onPick={(i) => put(ideas[i], `${plan.days[open.day].day} ${meal.type.toLowerCase()} is now ${ideas[i].name}.`)}
           onOut={() => put({ ...meal, out: true }, 'That meal is off the plan and the grocery list.')} onBack={() => put({ ...meal, out: undefined }, 'Back on the plan.')}

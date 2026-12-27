@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
+import { smallIngredient } from '../lib/changes'
 import { cookingSteps } from '../lib/nutrition'
 import Art from './Art'
+import Ask from './Ask'
 import { Icon } from './ui'
 
 const kcal = (value) => value.toLocaleString('en-US')
@@ -16,7 +18,7 @@ function difference(from, to) {
   ].filter(Boolean).join(', ')
 }
 
-export default function MealSheet({ day, meal, why = [], others, working, disabled, error, moves = [], onClose, onRecipe, onUse, onSwap, onMore, onPick, onMove, onOut, onBack }) {
+export default function MealSheet({ day, meal, why = [], others, working, disabled, error, note, moves = [], onClose, onAsk, asks, onRecipe, onUse, onSwap, onMore, onPick, onMove, onOut, onBack }) {
   const ref = useRef(null)
   useEffect(() => {
     const dialog = ref.current
@@ -25,6 +27,8 @@ export default function MealSheet({ day, meal, why = [], others, working, disabl
   }, [])
   const type = String(meal.type ?? '').toLowerCase()
   const steps = cookingSteps(meal)
+  const small = smallIngredient(meal)
+  const examples = asks ?? ['Make it quicker', 'More protein', small && `No ${small.toLowerCase()}`, 'Smaller portion'].filter(Boolean)
 
   return (
     <dialog ref={ref} className="panel" aria-label={meal.out ? 'Eating out' : meal.name} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }}>
@@ -65,6 +69,16 @@ export default function MealSheet({ day, meal, why = [], others, working, disabl
                     {onMore && <button type="button" className="text-btn" disabled={disabled} onClick={onMore}>Show me three more</button>}
                   </>
                 ) : <div className="others is-loading" role="status" aria-label="Finding three ideas"><i /><i /><i /></div>}
+              </section>
+            )}
+
+            {onAsk && (
+              <section className="meal-ask">
+                <h3>{others || working === 'others' ? 'Or change this one' : 'Ask for a change'}</h3>
+                {asks
+                  ? <div className="pills">{examples.map((example) => <button type="button" key={example} className="pill" onClick={() => onAsk(example)}>{example}</button>)}</div>
+                  : <Ask id="meal-change" label="Make it spicy, use tofu…" button="Change" wait={working === 'change' ? 'Changing…' : 'Change'} busy={disabled} onAsk={onAsk} examples={examples} />}
+                <div role="status">{note && <p className="done"><span>{note.text}</span>{note.undo && <button type="button" className="text-btn" disabled={disabled} onClick={note.undo}>Undo</button>}</p>}</div>
               </section>
             )}
 

@@ -114,3 +114,20 @@ export function quickChange(request, days) {
   }
   return null
 }
+
+// The same for one meal: portions and small ingredients. Anything else is null, and goes to /api/change-meal.
+export function quickMealChange(request, meal) {
+  const text = lower(request).replace(/[.!]+$/, '')
+  const size = /^(?:make it |a )?(?:a (?:bit|little) )?(smaller|bigger|larger)(?: portion)?$/.exec(text)
+  if (size) {
+    const next = scaleMeal(meal, size[1] === 'smaller' ? 0.8 : 1.2)
+    return { meal: next, say: `From ${kcal(meal.calories)} to ${kcal(next.calories)} kcal.` }
+  }
+  const no = /^(?:no|without|leave out) ([a-z]{3,20}(?: [a-z]{3,20})?)$/.exec(text)
+  if (no && contains(meal, no[1]) && canLeaveOut(meal, no[1])) {
+    return { meal: applyChanges([{ day: '', meals: [meal] }], { leaveOut: [no[1]] }).days[0].meals[0], say: `Made without ${no[1]}.` }
+  }
+  return null
+}
+// Something small in a dish that could be left out, to offer as an example
+export const smallIngredient = (meal) => meal.ingredients.find(({ name }) => canLeaveOut(meal, name) && !meal.name.toLowerCase().includes(lower(name)))?.name

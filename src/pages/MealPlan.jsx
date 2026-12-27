@@ -9,12 +9,12 @@ import Insights, { GoalCard } from '../components/Insights'
 import MealSheet from '../components/MealSheet'
 import WeekNotes from '../components/WeekNotes'
 import { AppShell, Icon, Sheet } from '../components/ui'
-import { quickChange } from '../lib/changes'
+import { quickChange, quickMealChange } from '../lib/changes'
 import { writeWeek } from '../lib/makePlan'
 import { averageTotals, cleanPlan, nextMeal } from '../lib/nutrition'
 import { dateOf, groceriesOf, tradeDays, weekCount, weekOf, whereIsToday, withDays, withMeal } from '../lib/plan'
 import { useTicks } from '../lib/ticks'
-import { askForChange, findOthers, writeRecipe } from '../lib/regenerateMeal'
+import { askForChange, askForMeal, findOthers, writeRecipe } from '../lib/regenerateMeal'
 import { whyThisMeal } from '../lib/why'
 
 const shortDate = (date) => date?.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
@@ -58,6 +58,7 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
   const [hits, setHits] = useState([])
   const [working, setWorking] = useState('')
   const [sheetError, setSheetError] = useState('')
+  const [note, setNote] = useState(null)
   const [askAllergies, setAskAllergies] = useState(null)
   const [stored, setStored] = useState(planId ? 'yes' : 'no')
   const [deleting, setDeleting] = useState(false)
@@ -87,24 +88,25 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
   // Shows the new plan straight away, saves it, and offers the old one back.
   const replacePlan = (nextPlan, msg, changed = []) => {
     const before = plan
+    const undo = () => {
+      setToast(null)
+      setHits([])
+      setNote(null)
+      setPlan(before)
+      store(before)
+    }
     setPlan(nextPlan)
     setHits(changed)
-    showToast(msg, {
-      undo: () => {
-        setToast(null)
-        setHits([])
-        setPlan(before)
-        store(before)
-      },
-    })
+    showToast(msg, { undo })
     store(nextPlan)
+    return undo
   }
 
   // Remembers what a new user has done once, for the getting started list
   const tryOut = (name) => { if (!tried.includes(name)) toggleTried(name) }
 
-  const close = () => { setOpen(null); setSheetError('') }
-  const show = (day, meal) => { setSheetError(''); setOpen({ day, meal }) }
+  const close = () => { setOpen(null); setSheetError(''); setNote(null) }
+  const show = (day, meal) => { setSheetError(''); setNote(null); setOpen({ day, meal }) }
   const goTo = (path) => { navigate(path); window.scrollTo(0, 0) }
   const meal = open && plan.days[open.day]?.meals[open.meal]
   const weekdayOf = (index) => plan.days[index].day
@@ -160,6 +162,7 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
     const key = `${day}-${m}`
     const seen = others[key]
     setSheetError('')
+    setNote(null)
     setOpen(at)
     if (seen && !more) return
     withDietary((dietary) => {
@@ -181,6 +184,26 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
     replacePlan(withMeal(plan, open.day, open.meal, { ...next, type: meal.type }), `${placeOf(open)} is now ${next.name}`, [key])
     tryOut('swap')
     close()
+  }
+
+  // Changes only the open meal, and leaves it open to look at.
+  const handleMealAsk = (request) => {
+    const apply = ({ meal: next, say }) => {
+      if (!next) return setNote({ text: say })
+      const key = `${open.day}-${open.meal}`
+      setOthers(prev => ({ ...prev, [key]: undefined }))
+      const undo = replacePlan(withMeal(plan, open.day, open.meal, { ...next, type: meal.type }), `${placeOf(open)}: ${say}`, [key])
+      setNote({ text: say, undo })
+      tryOut('swap')
+    }
+    setSheetError('')
+    setNote(null)
+    const quick = quickMealChange(request, meal)
+    if (quick) return apply(quick)
+    withDietary((dietary) => {
+      setOpen(open)
+      run('change', async () => apply(await askForMeal(request, meal, dietary)), setSheetError)
+    })
   }
 
   // Asked for one meal at a time, and kept with the plan so it is only written once.
@@ -283,7 +306,7 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
     const next = dayIndex === todayIndex ? nextMeal(plan.days[dayIndex].meals) : -1
     const steps = [
       { name: 'Make your plan', text: 'Done, and saved to your account', done: true },
-      { name: 'Swap a meal', text: 'Pick one you don’t fancy and choose another', done: tried.includes('swap'), go: () => goTo('/week') },
+      { name: 'Swap a meal', text: 'Choose another dish, or say what to change', done: tried.includes('swap'), go: () => goTo('/week') },
       { name: 'Check your groceries', text: 'Everything for the week in one list', done: tried.includes('groceries'), go: () => { tryOut('groceries'); goTo('/groceries') } },
       { name: 'Cook something', text: 'Open a meal and get its recipe', done: tried.includes('recipe'), go: () => show(dayIndex, Math.max(next, 0)) },
     ]
@@ -377,7 +400,7 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
       {meal && (
         <MealSheet
           key={`${open.day}-${open.meal}`} day={weekdayOf(open.day)} meal={meal} why={whyThisMeal(plan, open.day, open.meal)} others={others[`${open.day}-${open.meal}`]}
-          working={working} disabled={busy} error={sheetError} onClose={close} onRecipe={handleRecipe} onUse={handleUse} onSwap={() => handleSwap(open.day, open.meal)} onMore={() => handleSwap(open.day, open.meal, true)} onPick={handlePick}
+          working={working} disabled={busy} error={sheetError} note={note} onAsk={handleMealAsk} onClose={close} onRecipe={handleRecipe} onUse={handleUse} onSwap={() => handleSwap(open.day, open.meal)} onMore={() => handleSwap(open.day, open.meal, true)} onPick={handlePick}
           moves={weekOf(plan, Math.floor(open.day / 7)).flatMap((day, i) => { const go = Math.floor(open.day / 7) * 7 + i; return day.meals[open.meal]?.type === meal.type ? [{ name: day.day, label: String(day.day).slice(0, 3), here: go === open.day, go }] : [] })}
           onMove={(to) => handleTrade(open.day, to, open.meal)} onOut={() => handleOut(true)} onBack={() => handleOut(false)}
         />

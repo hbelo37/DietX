@@ -2,6 +2,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import Art from '../components/Art'
 import Ask from '../components/Ask'
 import Demo from '../components/Demo'
+import DishPlay from '../components/DishPlay'
+import GoalDays from '../components/GoalDays'
 import { Totals } from '../components/DayView'
 import { Icon, Logo } from '../components/ui'
 import { readDraft, writeDraft } from '../lib/draft'
@@ -19,19 +21,12 @@ const chores = [
   ['Start over when plans change', 'Say “I’m eating out Friday” and it adjusts'],
 ]
 
-const audiences = [
-  ['Losing weight', 'Eat less without guessing. Your day has a target, and the meals already add up to it.', 'Plan to lose weight', { way: 'body', goals: ['lose'] }, 'Grilled chicken'],
-  ['Training', 'Type in your protein, carbs and fat. Get real food that reaches them, not another spreadsheet.', 'Use my macros', { way: 'macros' }, 'Egg curry'],
-  ['Eating around allergies', 'Every dish is checked against your list, and risky ones are replaced before you see them.', 'Set my allergies', {}, 'Palak dal'],
-  ['Cooking for a family', 'Shop for up to six people. The grocery list changes its amounts to match.', 'Plan for my home', {}, 'Paneer tikka'],
-]
-
 const questions = [
   ['Do I need an account?', 'Not to answer the questions. You create one at the end, so your plan can be made and kept.'],
   ['I already know my macros. Can I just enter them?', 'Yes. Enter your protein, carbs and fat and skip the questions about your body. If you only know calories and protein, we fill in the rest.'],
   ['Do I have to log what I eat?', 'No. DietX plans ahead, so there is no diary to keep. You open it to see what to cook and what to buy.'],
   ['How long can a plan be?', 'Three days, one, two or four weeks. Longer plans are written a week at a time, and you can add a week whenever you like.'],
-  ['What if I don’t like a meal?', 'Tap Swap. You get three other dishes with the difference in protein and cooking time, and your grocery list follows.'],
+  ['What if I don’t like a meal?', 'Tap Swap for three other dishes, or open the meal and say what to change, like “use tofu” or “make it quicker”. Your grocery list follows.'],
   ['Do I get recipes?', 'Yes, when you want one. Each meal shows what goes in it and what you can use instead. Ask for the recipe and it is written for you.'],
   ['How are my calories worked out?', 'From your age, height, weight, activity and goal, using the Mifflin-St Jeor equation. It is an estimate for healthy adults.'],
   ['Does it handle allergies?', 'Your allergies go into every plan, swap and recipe, and meals that look risky are replaced before you see them. AI can still make mistakes, so always check ingredients and labels yourself.'],
@@ -49,7 +44,6 @@ export default function Landing() {
     const found = readSentence(sentence)
     begin(found, Object.keys(found).length > 0 ? undefined : 1)
   }
-  const dinner = example.days[0].meals[3]
   const [swapFrom, ...swapTo] = [example.days[1].meals[1], example.days[3].meals[1], example.days[5].meals[1]]
   return (
     <div className="landing">
@@ -62,7 +56,8 @@ export default function Landing() {
         <section className="hero">
           <h1>Stop wondering what to eat</h1>
           <p>DietX plans your meals around your goal, your allergies and the food you love. You get the week, the recipes and one grocery list.</p>
-          <div className="hero-actions"><Link to="/onboarding" className="btn">Plan my week<Icon name="next" /></Link><a href="#example" className="btn btn-quiet">Try the example</a></div>
+          <Ask id="start" label="2,200 kcal, 180g protein" button="Plan it" onAsk={start} examples={['Lose weight, no dairy', '1,800 kcal, vegetarian, 1 week', 'Vegan, no mushrooms, 3 days']} />
+          <p className="hero-or">Not sure yet? <Link to="/onboarding">Answer a few questions</Link> or <a href="#example">try the example</a>.</p>
           <ul className="promises">{promises.map((promise) => <li key={promise}><Icon name="check" />{promise}</li>)}</ul>
         </section>
 
@@ -93,31 +88,25 @@ export default function Landing() {
             </li>
             <li>
               <div className="shot"><ul className="rows">{groceriesOf(example, 0).slice(0, 5).map(({ item, amount }) => <li key={item}><span>{item}</span><span>{amount}</span></li>)}</ul></div>
-              <h3>Shop once, then cook</h3><p className="muted">Every ingredient in one list. Open a meal for its recipe when you’re in the kitchen.</p>
+              <h3>Shop once, then cook</h3><p className="muted">Every ingredient in one list, for one person or up to six. Recipes are there when you’re in the kitchen.</p>
             </li>
           </ol>
         </section>
 
         <section className="block split">
           <div>
-            <h2>It tells you why</h2>
-            <p className="muted">Every meal comes with its reasons. Your home page goes further: which foods you love made the week, where your protein comes from, and a few small goals that help.</p>
-            <Link to="/onboarding" className="btn btn-quiet">See mine</Link>
+            <h2>Change one dish by saying so</h2>
+            <p className="muted">Love the meal but not the capsicum? Open it and ask. Only that dish changes, and your totals and grocery list follow.</p>
+            <ul className="why">{whyThisMeal(example, 1, 1).slice(0, 2).map((reason) => <li key={reason}>{reason}</li>)}</ul>
+            <p className="muted small">Every meal also tells you why it was picked, like this.</p>
           </div>
-          <div className="card sample">
-            <header><Art meal={dinner} /><div><small>Monday dinner</small><b>{dinner.name}</b></div></header>
-            <ul className="why">{whyThisMeal(example, 0, 3).map((reason) => <li key={reason}>{reason}</li>)}</ul>
-            <ul className="rows">{dinner.ingredients.slice(0, 3).map(({ name, amount }) => <li key={name}><span>{name}</span><span>{amount}</span></li>)}</ul>
-          </div>
+          <DishPlay />
         </section>
 
-        <section className="block" id="who">
-          <h2>Made for the way you eat</h2>
-          <div className="who">
-            {audiences.map(([name, text, action, answers, art]) => (
-              <article key={name} className="card"><Art meal={{ name: art }} /><h3>{name}</h3><p className="muted">{text}</p><button type="button" className="link-btn" onClick={() => begin(answers, answers.way ? 2 : 1)}>{action}<Icon name="next" /></button></article>
-            ))}
-          </div>
+        <section className="block goals-block" id="who">
+          <h2>See a day made for you</h2>
+          <p className="muted">Pick what matters and look at a full day of food.</p>
+          <GoalDays onStart={(answers) => begin(answers, answers.way ? 2 : 1)} />
         </section>
 
         <section className="block split" id="questions">
@@ -128,8 +117,8 @@ export default function Landing() {
         <section className="block">
           <div className="closing">
             <h2>Next week, already decided</h2>
-            <p>Say what you want. We ask for anything that’s missing.</p>
-            <Ask id="start" label="2,200 kcal, 180g protein" button="Plan it" onAsk={start} examples={['1,800 kcal, vegetarian, 1 week', 'Lose weight, no dairy', 'Vegan, no mushrooms, 3 days']} />
+            <p>Tell us your goal once. Your meals and your grocery list come together around it.</p>
+            <Link to="/onboarding" className="btn">Plan my week<Icon name="next" /></Link>
           </div>
         </section>
       </main>
