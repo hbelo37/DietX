@@ -5,6 +5,7 @@ import { afterSignIn, guestIsReady } from '../../lib/draft'
 import { example } from '../../lib/example'
 import { dayTotals } from '../../lib/nutrition'
 import Art from '../Art'
+import Scene from '../Scene'
 import { Totals } from '../DayView'
 import { Logo, Notice } from '../ui'
 
@@ -46,6 +47,7 @@ const day = example.days[1]
 function Inside() {
   return (
     <aside className="inside" aria-label="An example day in DietX">
+      <Scene name="kitchen-tall" />
       <h2>A week of meals, planned around you</h2>
       <div className="card">
         <Totals totals={dayTotals(day)} goal={example.target} />
