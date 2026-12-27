@@ -458,7 +458,7 @@ input:checked ~ span { color: #8b867b; text-decoration: line-through; }
 .bar-actions { display: flex; align-items: center; gap: 20px; }
 .text-link { padding: 11px 0; font-size: 15px; }
 .nav-site { gap: 0; }
-.hero { max-width: 780px; margin: 0 auto; padding: clamp(52px, 8vw, 104px) 16px clamp(44px, 6vw, 72px); text-align: center; }
+.hero { position: relative; z-index: 1; max-width: 780px; margin: 0 auto; padding: clamp(52px, 8vw, 104px) 16px clamp(44px, 6vw, 72px); text-align: center; }
 .hero h1 { font-size: clamp(40px, 6.2vw, 68px); letter-spacing: -0.05em; line-height: 1.02; }
 .hero > p { max-width: 54ch; margin: 20px auto 30px; color: #c3beb3; font-size: clamp(17px, 1.6vw, 19px); text-wrap: balance; }
 .hero .ask { max-width: 620px; margin: 0 auto; text-align: left; }
@@ -470,7 +470,7 @@ input:checked ~ span { color: #8b867b; text-decoration: line-through; }
 .promises li { display: flex; align-items: center; gap: 7px; }
 .promises .icon { width: 15px; height: 15px; color: var(--accent); }
 .show { position: relative; max-width: 1330px; margin: 0 auto; padding-inline: clamp(12px, 3vw, 32px); scroll-margin-top: 12px; }
-.show::before { content: ''; position: absolute; inset: -320px 0 auto; z-index: -1; height: 900px; background: radial-gradient(closest-side, rgba(197, 208, 168, 0.15), transparent); }
+.show::before { content: ''; pointer-events: none; position: absolute; inset: -320px 0 auto; z-index: -1; height: 900px; background: radial-gradient(closest-side, rgba(197, 208, 168, 0.15), transparent); }
 .landing { position: relative; z-index: 0; }
 .show > .muted { margin: 16px auto 0; font-size: 15px; text-align: center; }
 .frame { border: 1px solid var(--strong); border-radius: 28px; background: linear-gradient(rgba(255, 248, 230, 0.075), rgba(255, 248, 230, 0.025) 40%); box-shadow: var(--edge), 0 60px 120px -50px #000; overflow: hidden; }
