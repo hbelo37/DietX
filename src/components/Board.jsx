@@ -46,9 +46,9 @@ export default function Board({ days, first = 0, dates, goal, today = -1, hits =
     <div className="strip jump" role="group" aria-label="Go to a day">
       {days.map((day, i) => <button type="button" key={i} aria-label={`Go to ${day.day}`} className={first + i === today ? 'is-today' : ''} onClick={() => jump(i)}><span>{String(day.day).slice(0, 3)}</span>{dates?.[i] && <b>{Number.parseInt(dates[i], 10)}</b>}</button>)}
     </div>
-    <div className={`week ${even ? '' : 'is-uneven'} ${earlier ? 'show-past' : ''}`}>
+    <div className={`week ${even ? '' : 'is-uneven'} ${dates ? '' : 'is-undated'} ${earlier ? 'show-past' : ''}`}>
       {past > 0 && !earlier && <button type="button" className="text-btn earlier" onClick={() => setEarlier(true)}>Show earlier days</button>}
-      {even && <div className="times" aria-hidden="true"><i />{types.map((type, i) => <span key={i} className="cap">{type}</span>)}</div>}
+      {even && <div className="times" aria-hidden="true">{types.map((type, i) => <p key={i}><span className="cap">{type}</span></p>)}</div>}
       <div ref={board} className="board" style={{ '--days': Math.max(days.length, 3), '--meals': Math.max(...days.map((day) => day.meals.length), 1) }}>
         {days.map((day, i) => {
           const index = first + i
@@ -56,10 +56,10 @@ export default function Board({ days, first = 0, dates, goal, today = -1, hits =
           return (
             <section key={i} className={`day ${index === today ? 'is-today' : ''} ${index < today ? 'is-past' : ''}`} aria-label={day.day}>
               <header>
-                <h3>{day.day} {index === today ? <small>Today</small> : dates?.[i] && <small>{dates[i]}</small>}</h3>
+                <h3>{day.day} {(index === today || dates?.[i]) && <small className={dates?.[i] ? 'unseen' : undefined}>{index === today ? 'Today' : dates[i]}</small>}</h3>
+                {dates?.[i] && <i className="date" aria-hidden="true">{Number.parseInt(dates[i], 10)}</i>}
                 <p><b>{kcal(totals.calories)}</b> kcal</p>
                 <p>{totals.protein}{goal?.protein ? <span> of {goal.protein}</span> : ''}g protein</p>
-                {goal?.calories > 0 && <i className="fill-bar" aria-hidden="true"><b style={{ width: `${Math.min((totals.calories / goal.calories) * 100, 100)}%` }} /></i>}
               </header>
               {day.meals.map((meal, m) => {
                 const id = `${index}-${m}`

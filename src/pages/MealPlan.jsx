@@ -339,9 +339,11 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
                 <div className="views" role="group" aria-label="Show">
                   {[['meals', 'Meals'], ['overview', 'Overview'], ...(view ? [] : [['groceries', 'Groceries']])].map(([id, name]) => <button type="button" key={id} aria-pressed={tab === id} onClick={() => { setTab(id); if (id === 'groceries') tryOut('groceries') }}>{name}</button>)}
                 </div>
-                <div className="plan-tools">
+                <div className="plan-weeks">
                   {weekPicker}
                   {plan.asks && weeks < 5 && plan.days.length === weeks * 7 && <button type="button" className="text-btn" disabled={busy} onClick={() => handleWeek(weeks, { ...plan, length: (weeks + 1) * 7 })}><Icon name="plus" />Add a week</button>}
+                </div>
+                <div className="plan-tools">
                   {tab === 'meals' && days.length > 0 && working !== 'week' && <button type="button" className="btn btn-quiet btn-small" aria-expanded={asking} onClick={() => setAsking(!asking)}><Icon name="say" />Ask for a change</button>}
                 </div>
               </div>
