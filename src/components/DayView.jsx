@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { cookingSteps, dayTotals } from '../lib/nutrition'
-import { Macros, TickDial } from './Dial'
+import { Count, Macros, TickDial } from './Dial'
 import { Icon, Pill, Sheet } from './ui'
 
 const reasons = ['Too spicy', "Don't have ingredients", 'Dislike this dish', 'Too heavy', 'Too time-consuming', 'Other']
@@ -36,15 +36,16 @@ export function WeekStrip({ days, index, onPick }) {
   )
 }
 
-function Meal({ meal, open, next, onToggle, onSwap, swapping, disabled }) {
+function Meal({ meal, open, next, eaten, onEat, onToggle, onSwap, swapping, disabled }) {
   const type = String(meal.type ?? '').toLowerCase()
   const steps = cookingSteps(meal.description)
   const minutes = meal.prepTime && `${Number.parseInt(meal.prepTime, 10) || meal.prepTime} min`
   return (
-    <article className={`meal ${open ? 'is-open' : ''}`} aria-busy={swapping}>
+    <article className={`meal ${open ? 'is-open' : ''} ${eaten ? 'is-eaten' : ''}`} aria-busy={swapping}>
+      {onEat && <button type="button" className="eat" aria-pressed={eaten} aria-label={`Ate ${meal.name}`} onClick={onEat}><Icon name="check" /></button>}
       <h3>
         <button type="button" aria-expanded={open} onClick={onToggle}>
-          <span className="meal-icon"><Icon name={mealIcons[type] ?? 'snack'} /></span>
+          {!onEat && <span className="meal-icon"><Icon name={mealIcons[type] ?? 'snack'} /></span>}
           <span className="meal-text">
             <span className="meal-name">{meal.name}</span>
             <span className="meal-meta"><span className="cap">{type}</span>{minutes && <span>{minutes}</span>}{next && <span className="next">Up next</span>}</span>
@@ -65,27 +66,35 @@ function Meal({ meal, open, next, onToggle, onSwap, swapping, disabled }) {
 }
 
 // Tapping part of the gauge opens its meal, and opening a meal lights up its part.
-export default function DayView({ day, next, onSwap, swapping, disabled }) {
+// With `eaten` and `onEat`, meals can be ticked off and the gauge fills up through the day.
+export default function DayView({ day, next, eaten, onEat, onSwap, swapping, disabled }) {
   const [open, setOpen] = useState(null)
   const pick = (i) => setOpen(open === i ? null : i)
   const totals = dayTotals(day)
-  const shown = day.meals[open] ?? totals
-  const shares = day.meals.map(meal => (totals.calories ? meal.calories / totals.calories : 1 / day.meals.length))
+  const meal = day.meals[open]
+  const shares = day.meals.map(m => (totals.calories ? m.calories / totals.calories : 1 / day.meals.length))
+  const soFar = eaten && dayTotals({ meals: day.meals.filter((_, i) => eaten.includes(i)) })
+  const done = eaten && day.meals.every((_, i) => eaten.includes(i))
+  const shown = meal ?? soFar ?? totals
   return (
     <div className="day-box">
       <div className="day">
         <section className="day-summary" aria-label="Nutrition">
-          <TickDial shares={shares} lit={open} onPick={pick}>
-            <span className="cap">{day.meals[open]?.type?.toLowerCase() || 'Whole day'}</span>
-            <strong>{kcal(shown.calories)}</strong>
-            <span>kcal</span>
+          <TickDial shares={shares} lit={meal ? [open] : eaten ?? null} onPick={pick}>
+            <span className="cap">{meal ? meal.type?.toLowerCase() : done ? 'All done' : eaten ? 'Eaten' : 'Whole day'}</span>
+            <strong><Count value={shown.calories} /></strong>
+            <span>{eaten && !meal ? `of ${kcal(totals.calories)} kcal` : 'kcal'}</span>
           </TickDial>
-          <Macros macros={shown} />
+          <Macros macros={shown} goal={eaten && !meal ? totals : undefined} />
         </section>
         <div>
           <section className="card" aria-label="Meals">
-            {day.meals.map((meal, i) => (
-              <Meal key={i} meal={meal} next={next === i} open={open === i} onToggle={() => pick(i)} onSwap={onSwap && (() => onSwap(meal))} swapping={swapping === meal.name} disabled={disabled} />
+            {day.meals.map((m, i) => (
+              <Meal
+                key={i} meal={m} next={next === i} open={open === i} onToggle={() => pick(i)}
+                eaten={Boolean(eaten?.includes(i))} onEat={onEat && (() => onEat(i))}
+                onSwap={onSwap && (() => onSwap(m))} swapping={swapping === m.name} disabled={disabled}
+              />
             ))}
           </section>
           {day.whyThisWorks && <p className="why">{day.whyThisWorks}</p>}

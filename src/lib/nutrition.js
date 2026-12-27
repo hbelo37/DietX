@@ -43,3 +43,10 @@ export function energySplit({ protein, carbs, fat }) {
 export const cookingSteps = (text) => String(text ?? '').split(/(?<=[.!?])\s+(?=[A-Z])/).map((s) => s.trim()).filter(Boolean)
 
 export const todayName = () => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date().getDay()]
+
+// The first meal not eaten yet that is usually still ahead at this hour
+export function nextMeal(meals, eaten = []) {
+  const until = { breakfast: 11, lunch: 15, snack: 18, dinner: 23 }
+  const hour = new Date().getHours()
+  return meals.findIndex((meal, i) => !eaten.includes(i) && hour < (until[String(meal.type).toLowerCase()] ?? 0))
+}

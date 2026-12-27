@@ -1,19 +1,42 @@
-// The answers and plan being worked on, kept only in this browser tab.
+// The answers and plan being worked on. Signed in, they stay in this browser tab.
+// Before sign-in they are kept for a day, so they survive creating an account and confirming the email.
 const KEY = 'dietx-draft'
-const EMPTY = { answers: {}, plan: null }
+const DAY = 24 * 60 * 60 * 1000
+const EMPTY = { answers: {}, plan: null, planId: null }
 
-export function readDraft(userId) {
+const load = (storage) => {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(KEY))
-    return saved?.userId === userId ? { answers: saved.answers ?? {}, plan: saved.plan ?? null } : EMPTY
+    return JSON.parse(storage().getItem(KEY))
   } catch {
-    return EMPTY
+    return null
   }
 }
+const session = () => sessionStorage
+const local = () => localStorage
 
-export function writeDraft(userId, { answers, plan }) {
+function readGuest() {
+  const saved = load(local)
+  return saved && Date.now() - saved.at < DAY ? saved.answers ?? {} : null
+}
+
+export function readDraft(userId) {
+  const guest = readGuest()
+  if (!userId) return { ...EMPTY, answers: guest ?? {} }
+
+  const saved = load(session)
+  const own = saved?.userId === userId ? { ...EMPTY, ...saved.draft } : EMPTY
+  if (!guest) return own
+  // Answers given before signing in now belong to this account.
+  const draft = { ...EMPTY, answers: { ...own.answers, ...guest } }
+  writeDraft(userId, draft)
+  try { localStorage.removeItem(KEY) } catch { /* nothing to remove */ }
+  return draft
+}
+
+export function writeDraft(userId, draft) {
   try {
-    sessionStorage.setItem(KEY, JSON.stringify({ userId, answers, plan }))
+    if (userId) sessionStorage.setItem(KEY, JSON.stringify({ userId, draft }))
+    else localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), answers: draft.answers }))
   } catch (err) {
     console.error('Could not keep a copy of your answers:', err)
   }
@@ -22,5 +45,10 @@ export function writeDraft(userId, { answers, plan }) {
 export function clearDraft() {
   try {
     sessionStorage.removeItem(KEY)
+    localStorage.removeItem(KEY)
   } catch { /* storage is blocked, so there is nothing to clear */ }
 }
+
+// The budget question comes last, so having it means every question was answered.
+export const guestIsReady = () => Boolean(readGuest()?.budget)
+export const afterSignIn = () => (guestIsReady() ? '/onboarding?step=review' : '/dashboard')

@@ -4,6 +4,8 @@ import { Login, SignUp } from './components/auth/DietXAuthComponents'
 import Onboarding from './pages/Onboarding'
 import SavedMealPlans from './pages/SavedMealPlans'
 import Dashboard from './pages/DietXDashboard'
+import GroceriesPage from './pages/GroceriesPage'
+import { afterSignIn } from './lib/draft'
 import Landing from './pages/Landing'
 
 function NotFound() {
@@ -43,12 +45,19 @@ function ProtectedRoute({ children }) {
   return children
 }
 
+// Anyone can answer the questions. An account is only needed to get the plan.
+function OpenOnboarding() {
+  const { user, loading } = useAuth()
+  if (loading) return <Loading />
+  return <Onboarding key={user?.id ?? 'guest'} />
+}
+
 function Home() {
   const { user, loading, authError } = useAuth()
   const location = useLocation()
 
   if (loading) return <Loading />
-  if (user) return <Navigate to="/dashboard" replace />
+  if (user) return <Navigate to={afterSignIn()} replace />
   // Google sign-in returns here. If it failed, /login shows why, so keep the query and hash.
   if (authError || /error/.test(location.search + location.hash)) {
     return <Navigate to={{ pathname: '/login', search: location.search, hash: location.hash }} replace />
@@ -67,8 +76,15 @@ export default function DietXApp() {
       <Route
         path="/onboarding"
         element={
+          <OpenOnboarding />
+        }
+      />
+
+      <Route
+        path="/groceries"
+        element={
           <ProtectedRoute>
-            <Onboarding />
+            <GroceriesPage />
           </ProtectedRoute>
         }
       />

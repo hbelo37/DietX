@@ -13,6 +13,8 @@ const icons = {
   plus: <><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></>,
   today: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4.5" /></>,
   plans: <><rect x="4" y="4" width="16" height="16" rx="3" /><line x1="4" y1="10" x2="20" y2="10" /><line x1="10" y1="10" x2="10" y2="20" /></>,
+  basket: <><path d="M4 10h16l-1.5 9.5h-13z" /><path d="M8.5 10 12 4l3.5 6" /></>,
+  share: <><path d="M5 12v8h14v-8" /><polyline points="8 7 12 3 16 7" /><line x1="12" y1="3" x2="12" y2="15" /></>,
   save: <path d="M6 3h12v18l-6-4.5L6 21z" />,
   download: <><path d="M4 16v4h16v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></>,
   refresh: <><polyline points="21 4 21 10 15 10" /><path d="M19.5 15a8 8 0 1 1-1.9-8.3L21 10" /></>,
@@ -40,8 +42,9 @@ export function AppShell({ children }) {
         <Logo to="/dashboard" />
         <nav className="nav" aria-label="Primary">
           <NavLink to="/dashboard"><Icon name="today" />Today</NavLink>
-          <NavLink to="/onboarding"><Icon name="plus" />New plan</NavLink>
+          <NavLink to="/groceries"><Icon name="basket" />Groceries</NavLink>
           <NavLink to="/saved-plans"><Icon name="plans" />Plans</NavLink>
+          <NavLink to="/onboarding"><Icon name="plus" />New plan</NavLink>
         </nav>
         <details className="account">
           <summary aria-label="Account">{email.charAt(0) || '·'}</summary>

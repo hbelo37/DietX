@@ -1,51 +1,39 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/DietXAuthContext'
+import { usePlans } from '../lib/usePlans'
 import { AppShell, Notice } from '../components/ui'
 import SavedPlanCard from '../components/SavedPlanCard'
 import MealPlan from './MealPlan'
 
 export default function SavedMealPlans() {
-  const { getSavedMealPlans, saveMealPlan } = useAuth()
+  const { storeMealPlan, deleteMealPlan } = useAuth()
+  const { plans, setPlans, error } = usePlans()
   const location = useLocation()
-  const [plans, setPlans] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
   // Today can link straight to one plan
   const [viewingId, setViewingId] = useState(location.state?.planId ?? null)
-
-  const loadPlans = useCallback(async () => {
-    try {
-      setPlans(await getSavedMealPlans())
-      setError('')
-    } catch (err) {
-      console.error('Error loading plans:', err)
-      setError('We could not load your saved plans. Please refresh to try again.')
-    } finally {
-      setLoading(false)
-    }
-  }, [getSavedMealPlans])
-
-  useEffect(() => {
-    loadPlans()
-  }, [loadPlans])
 
   const view = (id) => {
     setViewingId(id)
     window.scrollTo(0, 0)
   }
 
-  const viewingPlan = plans.find(plan => plan.id === viewingId)
-  if (viewingPlan) {
+  const viewing = plans?.find(plan => plan.id === viewingId)
+  if (viewing) {
     return (
       <MealPlan
-        plan={viewingPlan.plan_data}
-        title={viewingPlan.plan_name}
+        plan={viewing.plan_data}
+        planId={viewing.id}
+        title={viewing.plan_name}
         onBack={() => view(null)}
-        onSave={async (currentPlan) => {
-          const planName = `${viewingPlan.plan_name} (updated ${new Date().toLocaleDateString()})`
-          await saveMealPlan(planName, currentPlan)
-          await loadPlans()
+        onStore={async (plan) => {
+          const id = await storeMealPlan(viewing.id, viewing.plan_name, plan)
+          setPlans(prev => prev.map(p => p.id === viewing.id ? { ...p, id, plan_data: plan } : p))
+          setViewingId(id)
+        }}
+        onDelete={async () => {
+          await deleteMealPlan(viewing.id)
+          setPlans(prev => prev.filter(p => p.id !== viewing.id))
           view(null)
         }}
       />
@@ -56,19 +44,16 @@ export default function SavedMealPlans() {
     <AppShell>
       <main className="page">
         <h1>Plans</h1>
-        {loading ? (
-          <p className="empty-note" role="status">Loading…</p>
-        ) : error ? (
-          <Notice>{error}</Notice>
-        ) : plans.length === 0 ? (
+        <Notice>{error}</Notice>
+        {!plans && !error && <p className="empty-note" role="status">Loading…</p>}
+        {plans?.length === 0 && (
           <section className="empty">
             <h2>No saved plans yet</h2>
-            <p className="muted">Make a week you like, save it, and it stays here.</p>
+            <p className="muted">Every week you make is kept here.</p>
             <Link to="/onboarding" className="btn">Build my week</Link>
           </section>
-        ) : (
-          <div className="card">{plans.map(plan => <SavedPlanCard key={plan.id} plan={plan} onOpen={() => view(plan.id)} />)}</div>
         )}
+        {plans?.length > 0 && <div className="card">{plans.map(plan => <SavedPlanCard key={plan.id} plan={plan} onOpen={() => view(plan.id)} />)}</div>}
       </main>
     </AppShell>
   )

@@ -70,18 +70,40 @@ export function AuthProvider({ children }) {
     if (error) throw error
   }, [])
 
-  const saveMealPlan = useCallback(async (planName, planData) => {
+  // Last time's answers, in the shape the questions use, or null
+  const getPreferences = useCallback(async () => {
+    const u = (await supabase.auth.getUser()).data.user
+    if (!u) return null
+    const { data: row, error } = await supabase.from('user_preferences').select('*').eq('user_id', u.id).maybeSingle()
+    if (error) throw error
+    if (!row) return null
+    return {
+      age: row.age, gender: row.gender, height: row.height, weight: row.weight, goals: row.goals ?? [], activity: row.activity,
+      cookingTime: row.cookingtime, mealsPerDay: String(row.mealsperday ?? ''), lovedFoods: row.lovedfoods ?? [], dislikedFoods: row.dislikedfoods ?? [],
+      dietType: row.diettype, allergies: row.allergies ?? [], conditions: row.conditions ?? [], budget: row.budget, notes: row.notes ?? '',
+    }
+  }, [])
+
+  // Updates the saved plan when there is one, otherwise saves a new one. Returns its id.
+  const storeMealPlan = useCallback(async (id, planName, planData) => {
     const u = (await supabase.auth.getUser()).data.user
     if (!u) throw new Error('You must be signed in to save a meal plan')
 
-    const { error } = await supabase.from('saved_meal_plans').insert({
-      user_id: u.id,
-      plan_name: planName,
-      plan_data: planData,
-    })
-    if (error) {
-      throw new Error(error.message || 'Could not save meal plan. Check that saved_meal_plans exists in Supabase.')
+    if (id) {
+      const { data, error } = await supabase.from('saved_meal_plans')
+        .update({ plan_data: planData, updated_at: new Date().toISOString() }).eq('id', id).select('id')
+      if (error) throw new Error(error.message || 'Could not save meal plan.')
+      if (data?.length) return id
     }
+    const { data, error } = await supabase.from('saved_meal_plans')
+      .insert({ user_id: u.id, plan_name: planName, plan_data: planData }).select('id').single()
+    if (error) throw new Error(error.message || 'Could not save meal plan. Check that saved_meal_plans exists in Supabase.')
+    return data.id
+  }, [])
+
+  const deleteMealPlan = useCallback(async (id) => {
+    const { data, error } = await supabase.from('saved_meal_plans').delete().eq('id', id).select('id')
+    if (error || !data?.length) throw new Error(error?.message || 'Could not delete this plan.')
   }, [])
 
   const getSavedMealPlans = useCallback(async () => {
@@ -120,10 +142,12 @@ export function AuthProvider({ children }) {
         return supabase.auth.signOut()
       },
       savePreferences,
-      saveMealPlan,
+      getPreferences,
+      storeMealPlan,
+      deleteMealPlan,
       getSavedMealPlans,
     }),
-    [user, loading, authError, signInWithGoogle, savePreferences, saveMealPlan, getSavedMealPlans]
+    [user, loading, authError, signInWithGoogle, savePreferences, getPreferences, storeMealPlan, deleteMealPlan, getSavedMealPlans]
   )
 
   return (

@@ -80,26 +80,30 @@ function LovedFoods({ answers, update }) {
   )
 }
 
-function Writing() {
+function Writing({ answers }) {
   const [seconds, setSeconds] = useState(0)
   useEffect(() => {
     const timer = setInterval(() => setSeconds(s => s + 1), 1000)
     return () => clearInterval(timer)
   }, [])
+  const shown = questions.filter(q => ['goals', 'mealsPerDay', 'cookingTime', 'dietType', 'lovedFoods', 'allergies'].includes(q.key) && describe(q, answers) !== 'None')
   return (
-    <main className="writing" role="status">
+    <main className="writing">
       <TickDial waiting><strong>{seconds}s</strong></TickDial>
-      <h1>Writing your 7 days</h1>
+      <h1 role="status">Writing your 7 days</h1>
       <p className="muted">{seconds < 20 ? 'This usually takes 10 to 15 seconds.' : 'Taking a little longer than usual. Please keep this page open.'}</p>
+      <ul className="rows card">{shown.map((q, i) => <li key={q.key} style={{ animationDelay: `${i * 0.9}s` }}><span>{q.short}</span><span>{describe(q, answers)}</span></li>)}</ul>
     </main>
   )
 }
 
 export default function Onboarding() {
   const navigate = useNavigate()
-  const { user, savePreferences, saveMealPlan } = useAuth()
-  // Kept for this browser tab, so a refresh or the browser's Back button loses nothing.
-  const [draft, setDraft] = useState(() => readDraft(user.id))
+  const { user, savePreferences, getPreferences, storeMealPlan } = useAuth()
+  // Kept in the browser, so a refresh, the Back button or signing up loses nothing.
+  const [draft, setDraft] = useState(() => readDraft(user?.id))
+  const [loading, setLoading] = useState(() => Boolean(user) && !draft.answers.budget)
+  const [remembered, setRemembered] = useState(false)
   const [params, setParams] = useSearchParams()
   const [error, setError] = useState('')
   const [writing, setWriting] = useState(false)
@@ -107,15 +111,31 @@ export default function Onboarding() {
   const answers = draft.answers
   const change = (next) => setDraft(prev => {
     const value = { ...prev, ...next(prev) }
-    writeDraft(user.id, value)
+    writeDraft(user?.id, value)
     return value
   })
   const update = (data) => { setError(''); change(prev => ({ answers: { ...prev.answers, ...data } })) }
 
+  // Someone who has done this before starts from last time's answers.
+  useEffect(() => {
+    if (!loading) return
+    let current = true
+    getPreferences()
+      .then(saved => {
+        if (!current || !saved?.budget) return
+        setRemembered(true)
+        setDraft(prev => ({ ...prev, answers: { ...saved, ...prev.answers } }))
+      })
+      .catch(err => console.error('Failed to load preferences:', err))
+      .finally(() => { if (current) setLoading(false) })
+    return () => { current = false }
+  }, [loading, getPreferences])
+
   // Nobody can land on a question past the first unanswered one.
   const requested = params.get('step')
   const firstOpen = questions.findIndex(q => missing(q, answers)) + 1 || REVIEW
-  const step = Math.min(Math.max(Number(requested) || (requested === 'plan' ? REVIEW : 1), 1), firstOpen)
+  // Without a step in the address, start at the first unanswered question.
+  const step = Math.min(Math.max(Number(requested) || REVIEW, 1), firstOpen)
   const question = questions[step - 1]
   const editing = params.has('edit')
   const showPlan = requested === 'plan' && draft.plan
@@ -123,6 +143,11 @@ export default function Onboarding() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [step, showPlan])
+
+  // Put the question in the address, so that answering it doesn't move the page on by itself.
+  useEffect(() => {
+    if (!loading && !showPlan && requested !== String(step)) setParams({ step }, { replace: true })
+  }, [loading, showPlan, requested, step, setParams])
 
   const goTo = (next, extra) => {
     setError('')
@@ -156,15 +181,20 @@ export default function Onboarding() {
       conditions: profile.conditions ?? [],
     }
     const fullPlan = { ...plan, dietary }
-    change(() => ({ plan: fullPlan }))
     return fullPlan
   }
 
+  const planName = () => `Week of ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+
   const generate = async () => {
+    if (!user) return navigate('/signup')
     setError('')
     setWriting(true)
     try {
-      await generatePlan()
+      const plan = await generatePlan()
+      // If this fails the plan still opens, with a button to save it.
+      const planId = await storeMealPlan(null, planName(), plan).catch(err => { console.error('Save error:', err); return null })
+      change(() => ({ plan, planId }))
       goTo('plan')
     } catch (err) {
       console.error('Error generating plan:', err)
@@ -178,30 +208,30 @@ export default function Onboarding() {
     return (
       <MealPlan
         plan={draft.plan}
+        planId={draft.planId}
         backLabel="Edit my answers"
         onBack={() => goTo(REVIEW)}
-        onChange={(plan) => change(() => ({ plan }))}
         onRegeneratePlan={generatePlan}
-        onSave={async (currentPlan) => {
-          const planName = `Meal Plan - ${new Date().toLocaleDateString()}`
-          await saveMealPlan(planName, currentPlan)
-          change(() => ({ plan: null }))
-          navigate('/dashboard', { replace: true })
+        onStore={async (plan) => {
+          change(() => ({ plan }))
+          const planId = await storeMealPlan(draft.planId, planName(), plan)
+          change(() => ({ planId }))
         }}
       />
     )
   }
 
-  if (writing) return <Writing />
+  if (loading) return <p className="empty-note" role="status">Loading your answers…</p>
+  if (writing) return <Writing answers={answers} />
 
   return (
     <div className="ask">
       <header className="ask-bar">
-        {step > 1 ? <button type="button" className="round" aria-label="Back" onClick={back}><Icon name="back" /></button> : <Link to="/dashboard" className="round" aria-label="Close"><Icon name="back" /></Link>}
+        {step > 1 ? <button type="button" className="round" aria-label="Back" onClick={back}><Icon name="back" /></button> : <Link to={user ? '/dashboard' : '/'} className="round" aria-label="Close"><Icon name="back" /></Link>}
         <div className="ask-progress" role="progressbar" aria-label="Progress" aria-valuemin={1} aria-valuemax={REVIEW} aria-valuenow={step}>{questions.map((q, i) => <i key={q.key} className={i < step ? 'is-done' : ''} />)}</div>
       </header>
       <main key={step} className={`ask-main is-${question.type}`}>
-        <h1>{question.title}</h1>
+        <h1>{remembered && question.type === 'review' ? 'Same as last time?' : question.title}</h1>
         {question.hint && <p className="muted">{question.hint}</p>}
 
         {question.type === 'one' && (
@@ -229,6 +259,7 @@ export default function Onboarding() {
             <ul className="review card">
               {questions.slice(0, -1).map((q, i) => <li key={q.key}><button type="button" onClick={() => goTo(i + 1, { edit: 1 })}><span>{q.short}</span><b>{describe(q, answers)}</b></button></li>)}
             </ul>
+            <button type="button" className="text-btn" onClick={() => { setRemembered(false); change(() => ({ answers: {} })); goTo(1) }}>Start again from scratch</button>
             <label className="label" htmlFor="notes">Anything else? (optional)</label>
             <textarea id="notes" className="field" rows={3} placeholder="I'm training for a marathon, I meal prep on Sundays" value={answers.notes ?? ''} onChange={e => update({ notes: e.target.value })} />
           </>
@@ -239,7 +270,7 @@ export default function Onboarding() {
       {(question.type !== 'one' || answers[question.key]) && (
         <footer className="ask-foot">
           {question.type === 'review'
-            ? <button type="button" className="btn" onClick={generate}>Generate my plan</button>
+            ? <button type="button" className="btn" onClick={generate}>{user ? 'Generate my plan' : 'Get my plan'}</button>
             : <button type="button" className="btn" onClick={next}>{question.optional && !answers[question.key]?.length ? 'Skip' : 'Continue'}</button>}
         </footer>
       )}

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/DietXAuthContext'
+import { afterSignIn, guestIsReady } from '../../lib/draft'
 import { Logo, Notice } from '../ui'
 
 function GoogleLogo() {
@@ -74,8 +75,8 @@ function AuthScreen({ title, intro, form, footer }) {
 }
 
 export function Login() {
-  const { user, loading, authError, signIn, signInWithGoogle } = useAuth()
   const navigate = useNavigate()
+  const { user, loading, authError, signIn, signInWithGoogle } = useAuth()
   const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -98,8 +99,9 @@ export function Login() {
     }
   }, [loading, authError, location.search, location.hash, navigate])
 
+  // Also runs right after signing in, and is the only place that decides where to go next.
   if (user) {
-    return <Navigate to="/dashboard" replace />
+    return <Navigate to={afterSignIn()} replace />
   }
 
   const handleSubmit = async (e) => {
@@ -109,7 +111,6 @@ export function Login() {
     try {
       const { error: err } = await signIn(email.trim(), password)
       if (err) throw err
-      navigate('/dashboard', { replace: true })
     } catch (err) {
       setError(err.message || 'Sign in failed')
     } finally {
@@ -132,7 +133,7 @@ export function Login() {
   return (
     <AuthScreen
       title="Welcome back"
-      intro="Sign in to see your week."
+      intro={guestIsReady() ? 'Your answers are kept. Sign in to get your week.' : 'Sign in to see your week.'}
       form={{
         email, setEmail, password, setPassword, error, pending, googlePending,
         onSubmit: handleSubmit, onGoogle: handleGoogle,
@@ -145,7 +146,6 @@ export function Login() {
 
 export function SignUp() {
   const { user, signUp, signInWithGoogle } = useAuth()
-  const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -154,7 +154,7 @@ export function SignUp() {
   const [info, setInfo] = useState('')
 
   if (user) {
-    return <Navigate to="/dashboard" replace />
+    return <Navigate to={afterSignIn()} replace />
   }
 
   const handleSubmit = async (e) => {
@@ -165,11 +165,7 @@ export function SignUp() {
     try {
       const { data, error: err } = await signUp(email.trim(), password)
       if (err) throw err
-      if (data?.session) {
-        navigate('/dashboard', { replace: true })
-      } else {
-        setInfo('Check your email to confirm your account, then sign in.')
-      }
+      if (!data?.session) setInfo('Check your email to confirm your account, then sign in.')
     } catch (err) {
       setError(err.message || 'Sign up failed')
     } finally {
@@ -193,7 +189,7 @@ export function SignUp() {
   return (
     <AuthScreen
       title="Create your account"
-      intro="Then answer a few questions to get your week."
+      intro={guestIsReady() ? 'Your answers are kept. One last step to get your week.' : 'Then answer a few questions to get your week.'}
       form={{
         email, setEmail, password, setPassword, error, info, pending, googlePending,
         onSubmit: handleSubmit, onGoogle: handleGoogle,

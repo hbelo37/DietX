@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import DayView, { SwapSheet, WeekStrip } from '../components/DayView'
 import { Macros, WeekBars } from '../components/Dial'
 import Groceries from '../components/Groceries'
 import { Icon, Logo } from '../components/ui'
+import { readDraft, writeDraft } from '../lib/draft'
 import { averageTotals, dayTotals } from '../lib/nutrition'
 import { sampleWeek } from '../lib/sampleWeek'
 
@@ -14,8 +15,11 @@ const groceries = Object.entries(sampleWeek.flatMap(d => d.meals).flatMap(m => m
 
 const answers = [['Goal', 'Gain muscle'], ['Activity', 'Moderately active'], ['Cooking time', '15 to 30 min'], ['Loves', 'Paneer, dal, eggs'], ['Avoids', 'Nuts, sesame']]
 
+const goals = [['lose', 'Lose weight'], ['muscle', 'Gain muscle'], ['healthy', 'Eat healthier'], ['energy', 'More energy']]
+
 const questions = [
-  ['Can I change a meal I don’t like?', 'Yes. Tap Swap on any meal and say why. You get a different dish, and the day’s numbers update.'],
+  ['Do I need an account?', 'Not to answer the questions. You create one at the end, so your week can be made and kept.'],
+  ['Can I change a meal I don’t like?', 'Yes. Tap Swap on any meal and say why. You get a different dish, and the day’s numbers and grocery list update. You can undo it too.'],
   ['Does it handle allergies?', 'Your allergies go into every plan and every swap. AI can make mistakes, so always check ingredients and labels yourself.'],
   ['Which diets can I choose?', 'No restrictions, vegetarian, vegan, keto, paleo and Mediterranean. You can also list foods you never want to see.'],
   ['Can I use the plan offline?', 'Export the whole week as a PDF to print or keep on your phone.'],
@@ -35,6 +39,7 @@ function Demo() {
   const [week, setWeek] = useState(sampleWeek)
   const [index, setIndex] = useState(0)
   const [swap, setSwap] = useState(null)
+  const [eaten, setEaten] = useState({ 0: [0] })
   const day = week[index]
 
   const doSwap = () => {
@@ -50,15 +55,27 @@ function Demo() {
       <Phone side="left" title="Your answers"><ul className="rows card">{answers.map(([k, v]) => <li key={k}><span>{k}</span><span>{v}</span></li>)}</ul><Macros macros={dayTotals(sampleWeek[2])} /></Phone>
       <Phone title={day.day}>
         <WeekStrip days={week} index={index} onPick={setIndex} />
-        <DayView key={index} day={day} onSwap={setSwap} />
+        <DayView
+          key={index} day={day} onSwap={setSwap} eaten={eaten[index] ?? []}
+          onEat={(i) => setEaten(prev => {
+            const list = prev[index] ?? []
+            return { ...prev, [index]: list.includes(i) ? list.filter(x => x !== i) : [...list, i] }
+          })}
+        />
       </Phone>
-      <Phone side="right" title="Groceries"><Groceries items={groceries} /></Phone>
+      <Phone side="right" title="Groceries"><Groceries items={groceries} preview /></Phone>
       {swap && <SwapSheet meal={swap} onClose={() => setSwap(null)} onSubmit={doSwap} />}
     </div>
   )
 }
 
 export default function Landing() {
+  const navigate = useNavigate()
+  // The first question is answered right here
+  const start = (goal) => {
+    writeDraft(null, { answers: { ...readDraft().answers, goals: [goal] } })
+    navigate('/onboarding?step=2')
+  }
   const average = averageTotals({ days: sampleWeek })
   const before = sampleWeek[1].meals[3]
   const after = sampleWeek[4].meals[3]
@@ -67,16 +84,17 @@ export default function Landing() {
       <header className="bar">
         <Logo to="/" />
         <nav className="nav nav-site" aria-label="Primary"><a href="#app">App</a><a href="#how">How it works</a><a href="#questions">Questions</a></nav>
-        <div className="bar-actions"><Link to="/login" className="text-link">Sign in</Link><Link to="/signup" className="btn btn-small">Get started</Link></div>
+        <div className="bar-actions"><Link to="/login" className="text-link">Sign in</Link><Link to="/onboarding" className="btn btn-small">Get started</Link></div>
       </header>
       <main>
         <section className="hero">
           <h1>A week of meals that fits you</h1>
           <p>Answer a few questions. DietX uses AI to plan seven days of food, with calories, macros and one grocery list.</p>
-          <Link to="/signup" className="btn">Build my week</Link>
+          <h2 id="goal">What do you want from your food?</h2>
+          <div className="pills" role="group" aria-labelledby="goal">{goals.map(([id, label]) => <button type="button" key={id} className="pill" onClick={() => start(id)}>{label}<Icon name="next" /></button>)}</div>
         </section>
         <Demo />
-        <p className="fine">Example week. Tap a day or a meal to try it.</p>
+        <p className="fine">Example week. Tick off a meal, or open one to swap it.</p>
 
         <section className="block" id="how">
           <h2>From your answers to your kitchen</h2>
@@ -97,7 +115,7 @@ export default function Landing() {
             </article>
             <article className="card">
               <h3>Shop once</h3>
-              <p>Every ingredient in the week, added up into one list.</p>
+              <p>Every ingredient in the week in one list, sorted by aisle.</p>
               <ul className="rows">{groceries.slice(0, 4).map(({ item, amount }) => <li key={item}><span>{item}</span><span>{amount}</span></li>)}</ul>
             </article>
           </div>
@@ -121,7 +139,7 @@ export default function Landing() {
 
         <section className="closing">
           <h2>Plan next week now</h2>
-          <Link to="/signup" className="btn">Build my week</Link>
+          <Link to="/onboarding" className="btn">Build my week</Link>
         </section>
       </main>
       <footer className="site-foot">

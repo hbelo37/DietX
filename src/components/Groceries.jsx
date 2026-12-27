@@ -1,22 +1,53 @@
 import { useState } from 'react'
+import { byAisle } from '../lib/groceries'
+import { useTicks } from '../lib/ticks'
+import { Icon } from './ui'
 
-export default function Groceries({ items }) {
-  const [ticked, setTicked] = useState([])
-  const toggle = (i) => setTicked(prev => prev.includes(i) ? prev.filter(x => x !== i) : [...prev, i])
+// The amount is part of the tick, so an item is unticked when a swap changes how much you need.
+const tickOf = (item) => `${item.item} ${item.amount ?? ''}`.trim()
+
+export default function Groceries({ items, planId, preview }) {
+  const [ticked, toggle] = useTicks(planId, 'bought')
+  const [copied, setCopied] = useState('')
+  const left = items.filter(item => !ticked.includes(tickOf(item)))
+
+  const share = async () => {
+    const text = left.map(item => [item.item, item.amount].filter(Boolean).join(' ')).join('\n')
+    try {
+      if (navigator.share) await navigator.share({ title: 'Groceries', text })
+      else {
+        await navigator.clipboard.writeText(text)
+        setCopied('Copied')
+        setTimeout(() => setCopied(''), 2000)
+      }
+    } catch (err) {
+      if (err.name !== 'AbortError') setCopied('Could not share')
+    }
+  }
+
   return (
     <section className="groceries" aria-label="Weekly grocery list">
-      <p className="grocery-count"><span><strong>{items.length - ticked.length}</strong> left to buy</span><span>{ticked.length} of {items.length}</span></p>
-      <ul className="card">
-        {items.map((item, i) => (
-          <li key={i}>
-            <label>
-              <input type="checkbox" checked={ticked.includes(i)} onChange={() => toggle(i)} />
-              <span>{item.item}</span>
-              {item.amount && <span className="amount">{item.amount}</span>}
-            </label>
-          </li>
-        ))}
-      </ul>
+      <div className="grocery-count">
+        <p role="status">{left.length > 0 ? <><strong>{left.length}</strong> left to buy</> : 'Everything is bought'}</p>
+        {!preview && left.length > 0 && <button type="button" className="text-btn" onClick={share}><Icon name="share" />{copied || 'Share list'}</button>}
+      </div>
+      <div className="grocery-bar" aria-hidden="true"><i style={{ width: `${(1 - left.length / Math.max(items.length, 1)) * 100}%` }} /></div>
+      {byAisle(items).map(([aisle, group]) => (
+        <div key={aisle} className="aisle">
+          <h3>{aisle}</h3>
+          <ul className="card">
+            {group.map((item, i) => (
+              <li key={i}>
+                <label>
+                  <input type="checkbox" checked={ticked.includes(tickOf(item))} onChange={() => toggle(tickOf(item))} />
+                  <span>{item.item}</span>
+                  {item.amount && <span className="amount">{item.amount}</span>}
+                </label>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </section>
   )
 }
