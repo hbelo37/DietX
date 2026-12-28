@@ -28,7 +28,7 @@ export const weekCount = (plan) => Math.max(Math.ceil(Math.max(plan.length ?? 0,
 export const weekOf = (plan, week) => plan.days.slice(week * 7, week * 7 + 7)
 export const prepOf = (plan, week) => (plan.preps?.[week] ?? (week === 0 && Array.isArray(plan.prep) ? plan.prep : [])).map(String).filter(Boolean)
 // Older plans came with a list written by the AI, and one week only.
-export const groceriesOf = (plan, week) => (plan.listFromMeals ? addUp(weekOf(plan, week)) : plan.groceryList)
+export const groceriesOf = (plan, week) => (plan.listFromMeals ? addUp(weekOf(plan, week).map(day => day.pantry ? { meals: [{ ingredients: day.pantry.shopping ?? [] }] } : day)) : plan.groceryList)
 
 const eaten = (meal) => (meal.out ? { ...meal, ingredients: [] } : meal)
 

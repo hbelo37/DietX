@@ -1,3 +1,4 @@
+import { hasPantry } from '../lib/pantry'
 import { averageTotals, dayTotals } from '../lib/nutrition'
 import { groceriesOf, prepOf, weekOf } from '../lib/plan'
 import { Totals } from './DayView'
@@ -18,6 +19,7 @@ export default function WeekNotes({ plan, week, onOpen }) {
   const quickest = meals.filter(minutesOf).reduce((top, meal) => (!top || minutesOf(meal) < minutesOf(top) ? meal : top), null)
   const { allergies = [] } = plan.dietary ?? {}
   const prep = prepOf(plan, week)
+  const summary = hasPantry(days) ? "Includes meals using your available and approved pantry ingredients. Check estimated amounts against your actual stock." : plan.summary
   const replaced = plan.replaced?.[week] ?? 0
   const buy = groceriesOf(plan, week).length
 
@@ -49,11 +51,11 @@ export default function WeekNotes({ plan, week, onOpen }) {
         </ul>
         {replaced > 0 && <p className="muted">We replaced {replaced} risky {replaced > 1 ? 'meals before you saw them' : 'meal before you saw it'}.</p>}
       </section>
-      {(prep.length > 0 || plan.summary) && (
+      {(prep.length > 0 || summary) && (
         <section>
           <h2>{prep.length > 0 ? 'Get ahead' : 'About this plan'}</h2>
           {prep.length > 0 && <ol className="steps">{prep.map((step) => <li key={step}>{step}</li>)}</ol>}
-          {plan.summary && <p className="muted">{plan.summary}</p>}
+          {summary && <p className="muted">{summary}</p>}
         </section>
       )}
       {plan.care?.length > 0 && (

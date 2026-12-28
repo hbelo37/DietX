@@ -1,14 +1,20 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/DietXAuthContext'
 import { readDraft, writeDraft } from '../lib/draft.js'
-import { createPlan } from '../lib/makePlan.js'
+import { createPlan, requestPantryPlan } from '../lib/makePlan.js'
+import { mergePantry, normalizePantry, pantryKey, pantryWarnings } from '../lib/pantry.js'
+import { cleanPlan } from '../lib/nutrition.js'
+import { dateOf, groceriesOf } from '../lib/plan.js'
+import { withCare } from '../lib/care.js'
 import { fillMacros, LENGTHS, readSentence } from '../lib/sentence.js'
 import { careFor, knownCare, rememberCare, supplementOptions } from '../lib/care.js'
 import { dailyTarget } from '../lib/target.js'
 import { activities, allergies, bodyFields, caloriesOf, conditions, diets, extras, fullProfile, goals, LAST, lengthName, lengths, missing, same } from '../lib/answers.js'
 import Ask from '../components/Ask'
-import { BoardShape } from '../components/Board'
+import Board, { BoardShape } from '../components/Board'
+import DayView from '../components/DayView'
+import MealSheet from '../components/MealSheet'
 import FoodInput from '../components/FoodInput'
 import PlanChat from '../components/PlanChat'
 import { Icon, Notice, Pill } from '../components/ui'
@@ -169,20 +175,28 @@ function Writing({ answers }) {
 
 export default function Onboarding() {
   const navigate = useNavigate()
-  const { user, savePreferences, getPreferences, storeMealPlan } = useAuth()
+  const { user, savePreferences, getPreferences, storeMealPlan, getSavedMealPlans } = useAuth()
+  const location = useLocation()
+  const source = location.state?.pantrySource
+  const sourcePlan = source?.plan
   // Kept in the browser, so a refresh, the Back button or signing up loses nothing.
-  const [draft, setDraft] = useState(() => readDraft(user?.id))
-  const [loading, setLoading] = useState(() => Boolean(user) && !draft.answers.allergies?.length)
+  const [draft, setDraft] = useState(() => sourcePlan ? { answers: { pantryFrom: source.from ?? 0 }, plan: null, planId: null } : readDraft(user?.id))
+  const [loading, setLoading] = useState(() => Boolean(user) && !sourcePlan && !draft.answers.allergies?.length)
   const [remembered, setRemembered] = useState(false)
   const [params, setParams] = useSearchParams()
   const [error, setError] = useState('')
   const [writing, setWriting] = useState(false)
+  const [pantryResult, setPantryResult] = useState(null)
+  const [approved, setApproved] = useState([])
+  const [choices, setChoices] = useState([])
+  const [pantryBusy, setPantryBusy] = useState(false)
+  const [previewMeal, setPreviewMeal] = useState(null)
 
   const answers = draft.answers
   const length = answers.length ?? 7
   const change = (next) => setDraft(prev => {
     const value = { ...prev, ...next(prev) }
-    writeDraft(user?.id, value)
+    if (!sourcePlan) writeDraft(user?.id, value)
     return value
   })
   const update = (data) => { setError(''); change(prev => ({ answers: { ...prev.answers, ...data } })) }
@@ -211,6 +225,7 @@ export default function Onboarding() {
   const step = Math.min(Math.max(Number(requested) || LAST, 1), firstOpen(answers))
   const editing = params.has('edit')
   const showPlan = requested === 'plan' && draft.plan
+  const pantry = requested === 'pantry' && (sourcePlan || firstOpen(answers) === LAST)
   const chatting = params.has('chat') && !showPlan
   // With every question answered, or answers from last time, the lists have been seen before.
   const settled = remembered || (firstOpen(answers) === LAST && answers.notes != null)
@@ -221,12 +236,12 @@ export default function Onboarding() {
 
   // Put the screen in the address, so that answering it doesn't move the page on by itself.
   useEffect(() => {
-    if (!loading && !showPlan && !chatting && requested !== String(step)) setParams({ step }, { replace: true })
-  }, [loading, showPlan, chatting, requested, step, setParams])
+    if (!loading && !showPlan && !pantry && !chatting && requested !== String(step)) setParams({ step }, { replace: true })
+  }, [loading, showPlan, pantry, chatting, requested, step, setParams])
 
   const goTo = (next, extra) => {
     setError('')
-    setParams({ step: next, ...extra }, { replace: requested === String(next) })
+    setParams({ step: next, ...extra }, { replace: requested === String(next), state: location.state })
   }
   const back = () => goTo(editing ? LAST : step - 1)
   const next = () => {
@@ -277,6 +292,113 @@ export default function Onboarding() {
     }
   }
 
+  const pantryLength = answers.pantryDuration ?? 7
+  const pantryFrom = Math.min(Math.max(0, answers.pantryFrom ?? 0), Math.max(0, (sourcePlan?.days.length ?? 1) - 1))
+  const ingredients = answers.pantryIngredients ?? []
+  const pantryDetails = () => {
+    if (!sourcePlan) return withCare(fullProfile(answers))
+    const { protein, carbs, fat } = sourcePlan.target ?? {}
+    return { profile: { ...sourcePlan.asks, ...sourcePlan.dietary, ...(sourcePlan.target?.calories && { macros: { protein, carbs, fat } }) }, care: sourcePlan.care ?? [] }
+  }
+  const clearPantry = () => { setPantryResult(null); setApproved([]); setChoices([]); setError('') }
+  const editPantry = data => { clearPantry(); update(data) }
+  const leavePantry = () => {
+    if (sourcePlan) navigate(source.returnTo, { state: source.returnTo === '/saved-plans' ? { planId: source.planId } : undefined })
+    else { clearPantry(); update({ pantryResume: false }); goTo(LAST) }
+  }
+  const generatePantry = async (additions = approved, allowGaps = false) => {
+    if (pantryBusy) return
+    setError('')
+    try {
+      const items = normalizePantry(ingredients)
+      mergePantry(items, additions)
+      if (!user) { update({ pantryResume: true }); return navigate('/signup') }
+      setPantryBusy(true)
+      const { profile, care } = pantryDetails()
+      const result = await requestPantryPlan({ profile, care, ingredients: items, approved: additions, allowGaps, length: pantryLength, source: sourcePlan, from: sourcePlan ? pantryFrom : 0, adultConfirmed: answers.pantryAdult === true })
+      setApproved(additions)
+      setPantryResult(result)
+      setChoices([])
+    } catch (err) { setError(err.message || 'Could not plan with your pantry. Please try again.') }
+    finally { setPantryBusy(false) }
+  }
+  const confirmPantry = async () => {
+    if (pantryBusy || pantryResult?.status !== 'ready') return
+    setPantryBusy(true)
+    setError('')
+    try {
+      if (sourcePlan) {
+        // Never overwrite a plan that has been changed or deleted while reviewing the draft.
+        const current = (await getSavedMealPlans()).find(p => p.id === source.planId)
+        if (!current || JSON.stringify(cleanPlan(current.plan_data)) !== JSON.stringify(cleanPlan(sourcePlan))) throw new Error('Your saved plan has changed. Return to your plan and try again.')
+        await storeMealPlan(source.planId, current.plan_name, pantryResult.plan)
+        navigate(source.returnTo, { state: source.returnTo === '/saved-plans' ? { planId: source.planId } : undefined })
+      } else {
+        const { macros: _macros, ...preferences } = fullProfile(answers)
+        await savePreferences(preferences)
+        rememberNumbers(user.id, answers)
+        rememberCare(user.id, answers)
+        const planId = await storeMealPlan(null, `Pantry · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`, pantryResult.plan)
+        change(prev => ({ plan: pantryResult.plan, planId, answers: { ...prev.answers, pantryResume: false } }))
+        navigate('/dashboard')
+      }
+    } catch (err) { setError(err.message || 'Could not save the plan. Please try again.') }
+    finally { setPantryBusy(false) }
+  }
+
+  if (pantry && !loading) {
+    const { profile } = pantryDetails()
+    const ready = pantryResult?.status === 'ready'
+    const reviewDays = ready ? pantryResult.reviewDays : []
+    const warnings = pantryWarnings(reviewDays)
+    const need = pantryResult?.status === 'needs_ingredients'
+    const shopping = ready ? groceriesOf({ listFromMeals: true, days: reviewDays }, 0) : []
+    return (
+      <div className="setup" style={ready ? { maxWidth: pantryLength === 1 ? 960 : 1280 } : undefined}>
+        <header className="setup-bar">
+          <button type="button" className="round" aria-label="Back" disabled={pantryBusy} onClick={leavePantry}><Icon name="back" /></button>
+          <p className="progress">Pantry-based diet</p>
+          <button type="button" className="text-btn" disabled={pantryBusy} onClick={leavePantry}>Cancel</button>
+        </header>
+        <main className="setup-main">
+          {ready ? <>
+            <h1>Review your pantry plan</h1>
+            <p className="muted">{sourcePlan ? 'Your existing meals will only change when you confirm. Other days stay as they are.' : 'Review your meals before saving your first plan.'} Nutrition values are estimates.</p>
+            {warnings.length > 0 && <Notice type="warning">This plan may not fully support your goals. {warnings.join(' ')}</Notice>}
+            {reviewDays.length === 1 ? <DayView days={reviewDays} index={0} goal={pantryResult.plan.target?.calories ? pantryResult.plan.target : null} onPick={() => {}} onOpen={(d, m) => setPreviewMeal({ d, m })} /> : <Board days={reviewDays} goal={pantryResult.plan.target?.calories ? pantryResult.plan.target : null} today={-1} onOpen={(d, m) => setPreviewMeal({ d, m })} />}
+            {shopping.length > 0 && <section className="extra"><h2>Approved ingredients to get</h2><ul className="rows">{shopping.map(item => <li key={item.item}><span>{item.item}</span><span>{item.amount}</span></li>)}</ul></section>}
+            <button type="button" className="text-btn" disabled={pantryBusy} onClick={() => { setPantryResult(null); setError('') }}>Edit ingredients and try again</button>
+          </> : <>
+            <h1>What do you have at home?</h1>
+            <p className="muted">We’ll use your existing goals and preferences to plan meals for one person. Only water is assumed; add any oil, salt and spices you want us to use.</p>
+            <fieldset disabled={pantryBusy} style={{ border: 0, padding: 0, minWidth: 0 }}>
+              <h2 className="extra">How long shall we plan?</h2>
+              <div className="lengths" role="group" aria-label="Pantry plan duration">{[1, 7].map(days => <button type="button" key={days} aria-pressed={pantryLength === days} onClick={() => editPantry({ pantryDuration: days })}><span className="dots" aria-hidden="true">{Array.from({ length: days }, (_, i) => <i key={i} />)}</span><b>{days === 1 ? '1 day' : '1 week'}</b><small>{days === 1 ? 'One day of meals' : 'Seven days of meals'}</small></button>)}</div>
+              {sourcePlan && <><label className="label extra" htmlFor="pantry-from">Starting day</label><select className="field" id="pantry-from" value={pantryFrom} onChange={e => editPantry({ pantryFrom: Number(e.target.value) })}>{sourcePlan.days.map((day, i) => <option key={i} value={i}>{dateOf(sourcePlan, i)?.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }) ?? day.day}</option>)}</select><p className="muted">Replaces {pantryLength === 1 ? 'the selected day' : 'seven days starting here'} after confirmation.{pantryFrom + pantryLength > sourcePlan.days.length && ' This will also extend your plan.'}</p></>}
+              <h2 className="extra">Available ingredients</h2>
+              <FoodInput id="pantry-food" label="Add ingredients" placeholder="Type an ingredient, press Enter" tags={ingredients.map(i => i.name)} setTags={names => editPantry({ pantryIngredients: names.filter((name, i) => names.findIndex(n => pantryKey(n) === pantryKey(name)) === i).map(name => ingredients.find(i => pantryKey(i.name) === pantryKey(name)) ?? { name, amount: '' }) })} />
+              {ingredients.length > 0 && <><p className="muted extra">Optional: enter the total quantity available for the selected period (e.g. 500g, 1kg, 250ml or 3 pcs).</p><div className="body-fields">{ingredients.map(item => <div key={item.name}><label className="label" htmlFor={`quantity-${pantryKey(item.name)}`}>{item.name}</label><input id={`quantity-${pantryKey(item.name)}`} className="field" value={item.amount} placeholder="Quantity (optional)" onChange={e => editPantry({ pantryIngredients: ingredients.map(i => i.name === item.name ? { ...i, amount: e.target.value } : i) })} /></div>)}</div></>}
+              {!(Number(profile.age) > 0) && <ul className="checks extra"><li><label><input type="checkbox" checked={answers.pantryAdult === true} onChange={e => editPantry({ pantryAdult: e.target.checked })} /><span>I confirm I am 18 or older.</span></label></li></ul>}
+              {approved.length > 0 && <><h2 className="extra">Approved additions</h2><div className="tags">{approved.map((item, i) => <button type="button" key={i} aria-label={`Remove approved ${item.name}`} onClick={() => { setApproved(prev => prev.filter((_, j) => j !== i)); setChoices([]); setPantryResult(null) }}>{item.name} · {item.amount || 'As needed'}<span aria-hidden="true">×</span></button>)}</div></>}
+              {need && <section className="card brief extra">
+                <h2>We need a few more ingredients</h2>
+                <Notice type="warning">{pantryResult.gaps?.length ? pantryResult.gaps.join(' ') : 'We may not have enough ingredients to meet your goals.'}</Notice>
+                {pantryResult.suggestions?.length > 0 && <><p>Can we add any of these?</p><div className="pills" role="group" aria-label="Suggested ingredients">{pantryResult.suggestions.map((item, i) => <Pill key={i} selected={choices.includes(i)} onClick={() => setChoices(prev => prev.includes(i) ? prev.filter(x => x !== i) : [...prev, i])}>{item.name}{item.amount ? ` · ${item.amount}` : ''}</Pill>)}</div><ul className="why">{pantryResult.suggestions.map((item, i) => <li key={i}>{item.name}: {item.reason || 'Adds variety'}</li>)}</ul><button type="button" className="btn" disabled={!choices.length} onClick={() => generatePantry([...approved, ...choices.map(i => pantryResult.suggestions[i])])}>Continue with selected ingredients</button></>}
+                {!pantryResult.blocked && <button type="button" className="btn btn-quiet" onClick={() => generatePantry(approved, true)}>Continue with available ingredients only</button>}
+                {pantryResult.blocked && <p className="muted">Add more suitable ingredients above. We cannot proceed with an inadequate meal plan.</p>}
+              </section>}
+            </fieldset>
+            <p className="muted extra">Amounts and nutrition are estimates. Check ingredient labels and your available stock before cooking.</p>
+          </>}
+          {pantryBusy && <p className="muted" role="status">{ready ? 'Saving your plan…' : 'Checking your ingredients and planning meals…'}</p>}
+          <Notice>{error}</Notice>
+        </main>
+        <footer className="setup-foot">{ready ? <button type="button" className="btn" disabled={pantryBusy} onClick={confirmPantry}>{sourcePlan ? 'Confirm and update my plan' : 'Start my plan'}</button> : !need && <button type="button" className="btn" disabled={pantryBusy || !ingredients.length || (!(Number(profile.age) > 0) && !answers.pantryAdult)} onClick={() => generatePantry()}>{user ? 'Make my pantry plan' : 'Get my pantry plan'}</button>}</footer>
+        {previewMeal && ready && <MealSheet day={reviewDays[previewMeal.d].day} meal={reviewDays[previewMeal.d].meals[previewMeal.m]} onClose={() => setPreviewMeal(null)} />}
+      </div>
+    )
+  }
+
   if (showPlan) {
     return (
       <MealPlan
@@ -307,7 +429,7 @@ export default function Onboarding() {
           <p>New plan</p>
           <button type="button" className="text-btn" onClick={() => goTo(firstOpen(answers))}>Step by step</button>
         </header>
-        <PlanChat answers={answers} update={update} confirmed={settled ? ['allergies', 'conditions', ...(!remembered || answers.medicines ? ['medicines', 'supplements'] : [])] : []} signedIn={Boolean(user)} remembered={remembered} error={error} onMake={generate} onDetails={() => goTo(LAST)} />
+        <PlanChat answers={answers} update={update} confirmed={settled ? ['allergies', 'conditions', ...(!remembered || answers.medicines ? ['medicines', 'supplements'] : [])] : []} signedIn={Boolean(user)} remembered={remembered} error={error} onMake={generate} onPantry={() => goTo('pantry')} onDetails={() => goTo(LAST)} />
       </div>
     )
   }
@@ -436,7 +558,7 @@ export default function Onboarding() {
       {step > 1 && (
         <footer className="setup-foot">
           {step === LAST
-            ? <button type="button" className="btn" onClick={generate}>{user ? 'Make my plan' : 'Get my plan'}</button>
+            ? <div className="brief-actions"><button type="button" className="btn" onClick={generate}>{user ? 'Make my plan' : 'Get my plan'}</button><button type="button" className="btn btn-quiet" onClick={() => goTo('pantry')}><Icon name="basket" />Use my pantry</button></div>
             : <button type="button" className="btn" onClick={next}>Continue</button>}
         </footer>
       )}

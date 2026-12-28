@@ -11,7 +11,7 @@ const lower = (value) => String(value ?? '').toLowerCase()
 
 // A week on one page: days across, meals down. On a phone each day is a list.
 // `first` is where these days start in the whole plan; meals are named by plan day and meal number.
-export default function Board({ days, first = 0, dates, goal, today = -1, hits = [], disabled, onOpen, onSwap, onTrade }) {
+export default function Board({ days, first = 0, dates, goal, today = -1, hits = [], disabled, onOpen, onSwap, onTrade, canSwap }) {
   const [over, setOver] = useState('')
   const [earlier, setEarlier] = useState(false)
   const [picked, setPicked] = useState('')
@@ -75,7 +75,7 @@ export default function Board({ days, first = 0, dates, goal, today = -1, hits =
                       {!meal.out && <Art meal={meal} />}
                       {meal.allergens && !meal.out ? <span className="warn">Check allergens</span> : <span className="tile-kcal">{meal.out ? '' : `${kcal(meal.calories)} kcal`}{!meal.out && minutesOf(meal) > 0 && <i>{minutesOf(meal)} min</i>}</span>}
                     </button>
-                    {!meal.out && <button type="button" className="swap" aria-label={`Swap ${meal.name}`} title="Swap this meal" disabled={disabled} onClick={() => onSwap(index, m)}><Icon name="swap" /><span>Swap</span></button>}
+                    {!meal.out && onSwap && (!canSwap || canSwap(index)) && <button type="button" className="swap" aria-label={`Swap ${meal.name}`} title="Swap this meal" disabled={disabled} onClick={() => onSwap(index, m)}><Icon name="swap" /><span>Swap</span></button>}
                   </div>
                 )
               })}

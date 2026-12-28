@@ -15,8 +15,8 @@ export async function askForMeal(request, { name, type, calories, protein, carbs
   return { ...answer, meal: answer.meal && cleanPlan({ days: [{ meals: [answer.meal] }] }).days[0].meals[0] }
 }
 
-export function writeRecipe(meal, dietary) {
-  return postJson('/api/recipe', { meal: { name: meal.name, prepTime: meal.prepTime, ingredients: meal.ingredients }, dietary })
+export function writeRecipe(meal, dietary, pantry = false) {
+  return postJson('/api/recipe', { meal: { name: meal.name, prepTime: meal.prepTime, ingredients: meal.ingredients }, dietary, pantry })
 }
 
 export async function askForChange(request, days, dietary) {
