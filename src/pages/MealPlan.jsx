@@ -119,7 +119,7 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
   const pantryWeek = index => hasPantry(weekOf(plan, index))
   const pantryMessage = 'Use “Plan from my pantry” to change pantry meals without exceeding your available ingredients.'
   const pantryOpen = () => {
-    if (!planId || !plan.asks?.budget || !plan.dietary?.dietType || !Array.isArray(plan.dietary.allergies) || !plan.startsOn) return navigate('/onboarding?step=pantry')
+    if (!planId) return showToast('Save your plan before planning from your pantry.', { type: 'error' })
     navigate('/onboarding?step=pantry', { state: { pantrySource: { plan, planId, from: view === 'today' ? dayIndex : week * 7, returnTo: view === 'today' ? '/dashboard' : view === 'week' ? '/week' : view === 'groceries' ? '/groceries' : '/saved-plans' } } })
   }
   const weekdayOf = (index) => plan.days[index].day

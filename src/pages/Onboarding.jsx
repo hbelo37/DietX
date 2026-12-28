@@ -4,6 +4,7 @@ import { useAuth } from '../context/DietXAuthContext'
 import { readDraft, writeDraft } from '../lib/draft.js'
 import { createPlan, requestPantryPlan } from '../lib/makePlan.js'
 import { mergePantry, normalizePantry, pantryKey, pantryWarnings } from '../lib/pantry.js'
+import { savedPantryProfile } from '../lib/pantryProfile.js'
 import { cleanPlan } from '../lib/nutrition.js'
 import { dateOf, groceriesOf } from '../lib/plan.js'
 import { withCare } from '../lib/care.js'
@@ -181,7 +182,8 @@ export default function Onboarding() {
   const sourcePlan = source?.plan
   // Kept in the browser, so a refresh, the Back button or signing up loses nothing.
   const [draft, setDraft] = useState(() => sourcePlan ? { answers: { pantryFrom: source.from ?? 0 }, plan: null, planId: null } : readDraft(user?.id))
-  const [loading, setLoading] = useState(() => Boolean(user) && !sourcePlan && !draft.answers.allergies?.length)
+  const [loading, setLoading] = useState(() => Boolean(user) && (Boolean(sourcePlan) || location.search.includes('step=pantry') || !draft.answers.allergies?.length))
+  const [savedProfile, setSavedProfile] = useState(null)
   const [remembered, setRemembered] = useState(false)
   const [params, setParams] = useSearchParams()
   const [error, setError] = useState('')
@@ -205,18 +207,22 @@ export default function Onboarding() {
   useEffect(() => {
     if (!loading) return
     let current = true
+    const local = { ...knownNumbers(user.id), ...knownCare(user.id) }
+    setSavedProfile(local)
     getPreferences()
       .then(saved => {
-        if (!current || !saved?.budget) return
+        if (!current) return
+        setSavedProfile(saved ? { ...saved, ...local } : local)
+        if (!saved || sourcePlan) return
         setRemembered(true)
         // They have been asked before, so an empty list means they have none.
-        const known = { ...saved, allergies: saved.allergies.length > 0 ? saved.allergies : ['None'], ...(saved.age > 0 && { way: 'body' }), ...knownNumbers(user.id), ...knownCare(user.id) }
+        const known = { ...saved, allergies: saved.allergies.length > 0 ? saved.allergies : ['None'], ...(saved.age > 0 && { way: 'body' }), ...local }
         setDraft(prev => ({ ...prev, answers: { ...known, ...prev.answers } }))
       })
       .catch(err => console.error('Failed to load preferences:', err))
       .finally(() => { if (current) setLoading(false) })
     return () => { current = false }
-  }, [loading, getPreferences, user])
+  }, [loading, getPreferences, user, sourcePlan])
 
   // Nobody can land on a screen past the first unanswered one.
   const requested = params.get('step')
@@ -225,7 +231,7 @@ export default function Onboarding() {
   const step = Math.min(Math.max(Number(requested) || LAST, 1), firstOpen(answers))
   const editing = params.has('edit')
   const showPlan = requested === 'plan' && draft.plan
-  const pantry = requested === 'pantry' && (sourcePlan || firstOpen(answers) === LAST)
+  const pantry = requested === 'pantry' && (sourcePlan || remembered || firstOpen(answers) === LAST)
   const chatting = params.has('chat') && !showPlan
   // With every question answered, or answers from last time, the lists have been seen before.
   const settled = remembered || (firstOpen(answers) === LAST && answers.notes != null)
@@ -295,16 +301,17 @@ export default function Onboarding() {
   const pantryLength = answers.pantryDuration ?? 7
   const pantryFrom = Math.min(Math.max(0, answers.pantryFrom ?? 0), Math.max(0, (sourcePlan?.days.length ?? 1) - 1))
   const ingredients = answers.pantryIngredients ?? []
-  const pantryDetails = () => {
-    if (!sourcePlan) return withCare(fullProfile(answers))
-    const { protein, carbs, fat } = sourcePlan.target ?? {}
-    return { profile: { ...sourcePlan.asks, ...sourcePlan.dietary, ...(sourcePlan.target?.calories && { macros: { protein, carbs, fat } }) }, care: sourcePlan.care ?? [] }
-  }
+  const reuseSavedProfile = Boolean(sourcePlan || (remembered && firstOpen(answers) !== LAST))
+  const pantryDetails = () => reuseSavedProfile
+    ? savedPantryProfile(sourcePlan, savedProfile, answers)
+    : withCare(fullProfile(answers))
+  const pantryAllergies = answers.pantryAllergies ?? []
+  const setPantryAllergy = (id) => editPantry({ pantryAllergies: id === 'None' ? (pantryAllergies.includes(id) ? [] : [id]) : pantryAllergies.includes(id) ? pantryAllergies.filter(x => x !== id) : [...pantryAllergies.filter(x => x !== 'None'), id] })
   const clearPantry = () => { setPantryResult(null); setApproved([]); setChoices([]); setError('') }
   const editPantry = data => { clearPantry(); update(data) }
   const leavePantry = () => {
     if (sourcePlan) navigate(source.returnTo, { state: source.returnTo === '/saved-plans' ? { planId: source.planId } : undefined })
-    else { clearPantry(); update({ pantryResume: false }); goTo(LAST) }
+    else { clearPantry(); update({ pantryResume: false }); if (reuseSavedProfile) navigate('/dashboard'); else goTo(LAST) }
   }
   const generatePantry = async (additions = approved, allowGaps = false) => {
     if (pantryBusy) return
@@ -314,7 +321,8 @@ export default function Onboarding() {
       mergePantry(items, additions)
       if (!user) { update({ pantryResume: true }); return navigate('/signup') }
       setPantryBusy(true)
-      const { profile, care } = pantryDetails()
+      const { profile, care, missingDiet, missingAllergies, missingHealth } = pantryDetails()
+      if (missingDiet || missingAllergies || missingHealth) throw new Error('Complete the remaining dietary and safety details first.')
       const result = await requestPantryPlan({ profile, care, ingredients: items, approved: additions, allowGaps, length: pantryLength, source: sourcePlan, from: sourcePlan ? pantryFrom : 0, adultConfirmed: answers.pantryAdult === true })
       setApproved(additions)
       setPantryResult(result)
@@ -334,10 +342,13 @@ export default function Onboarding() {
         await storeMealPlan(source.planId, current.plan_name, pantryResult.plan)
         navigate(source.returnTo, { state: source.returnTo === '/saved-plans' ? { planId: source.planId } : undefined })
       } else {
-        const { macros: _macros, ...preferences } = fullProfile(answers)
-        await savePreferences(preferences)
-        rememberNumbers(user.id, answers)
-        rememberCare(user.id, answers)
+        // Reusing an older account profile must not erase answers absent from this draft.
+        if (!reuseSavedProfile) {
+          const { macros: _macros, ...preferences } = fullProfile(answers)
+          await savePreferences(preferences)
+          rememberNumbers(user.id, answers)
+          rememberCare(user.id, answers)
+        }
         const planId = await storeMealPlan(null, `Pantry · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`, pantryResult.plan)
         change(prev => ({ plan: pantryResult.plan, planId, answers: { ...prev.answers, pantryResume: false } }))
         navigate('/dashboard')
@@ -347,7 +358,11 @@ export default function Onboarding() {
   }
 
   if (pantry && !loading) {
-    const { profile } = pantryDetails()
+    const { profile, missingDiet, missingAllergies, missingHealth } = pantryDetails()
+    // Keep a missing-information control visible after the first answer so it can be corrected.
+    const askDiet = missingDiet || Boolean(answers.pantryDietType)
+    const askAllergies = missingAllergies || answers.pantryAllergies != null
+    const askHealth = missingHealth || answers.pantryHealthy != null
     const ready = pantryResult?.status === 'ready'
     const reviewDays = ready ? pantryResult.reviewDays : []
     const warnings = pantryWarnings(reviewDays)
@@ -378,6 +393,12 @@ export default function Onboarding() {
               <h2 className="extra">Available ingredients</h2>
               <FoodInput id="pantry-food" label="Add ingredients" placeholder="Type an ingredient, press Enter" tags={ingredients.map(i => i.name)} setTags={names => editPantry({ pantryIngredients: names.filter((name, i) => names.findIndex(n => pantryKey(n) === pantryKey(name)) === i).map(name => ingredients.find(i => pantryKey(i.name) === pantryKey(name)) ?? { name, amount: '' }) })} />
               {ingredients.length > 0 && <><p className="muted extra">Optional: enter the total quantity available for the selected period (e.g. 500g, 1kg, 250ml or 3 pcs).</p><div className="body-fields">{ingredients.map(item => <div key={item.name}><label className="label" htmlFor={`quantity-${pantryKey(item.name)}`}>{item.name}</label><input id={`quantity-${pantryKey(item.name)}`} className="field" value={item.amount} placeholder="Quantity (optional)" onChange={e => editPantry({ pantryIngredients: ingredients.map(i => i.name === item.name ? { ...i, amount: e.target.value } : i) })} /></div>)}</div></>}
+              {(askDiet || askAllergies || askHealth) && <section className="extra">
+                <h2>Complete missing dietary details</h2>
+                {askDiet && <><p className="label">Diet</p><Choice label="Diet" options={diets} value={profile.dietType} onChange={pantryDietType => editPantry({ pantryDietType })} /></>}
+                {askAllergies && <><p className="label extra">Allergies</p><div className="pills" role="group" aria-label="Allergies">{allergies.map(([id, label]) => <Pill key={id} selected={pantryAllergies.includes(id)} onClick={() => setPantryAllergy(id)}>{label}</Pill>)}</div><FoodInput id="pantry-allergy" label="Another allergy" tags={pantryAllergies.filter(x => !allergies.some(([id]) => id === x))} setTags={typed => editPantry({ pantryAllergies: [...pantryAllergies.filter(x => x !== 'None' && allergies.some(([id]) => id === x)), ...typed] })} /></>}
+                {askHealth && <ul className="checks extra"><li><label><input type="checkbox" checked={answers.pantryHealthy === true} onChange={e => editPantry({ pantryHealthy: e.target.checked })} /><span>I have no health or medication-related dietary requirements.</span></label></li></ul>}
+              </section>}
               {!(Number(profile.age) > 0) && <ul className="checks extra"><li><label><input type="checkbox" checked={answers.pantryAdult === true} onChange={e => editPantry({ pantryAdult: e.target.checked })} /><span>I confirm I am 18 or older.</span></label></li></ul>}
               {approved.length > 0 && <><h2 className="extra">Approved additions</h2><div className="tags">{approved.map((item, i) => <button type="button" key={i} aria-label={`Remove approved ${item.name}`} onClick={() => { setApproved(prev => prev.filter((_, j) => j !== i)); setChoices([]); setPantryResult(null) }}>{item.name} · {item.amount || 'As needed'}<span aria-hidden="true">×</span></button>)}</div></>}
               {need && <section className="card brief extra">
@@ -393,7 +414,7 @@ export default function Onboarding() {
           {pantryBusy && <p className="muted" role="status">{ready ? 'Saving your plan…' : 'Checking your ingredients and planning meals…'}</p>}
           <Notice>{error}</Notice>
         </main>
-        <footer className="setup-foot">{ready ? <button type="button" className="btn" disabled={pantryBusy} onClick={confirmPantry}>{sourcePlan ? 'Confirm and update my plan' : 'Start my plan'}</button> : !need && <button type="button" className="btn" disabled={pantryBusy || !ingredients.length || (!(Number(profile.age) > 0) && !answers.pantryAdult)} onClick={() => generatePantry()}>{user ? 'Make my pantry plan' : 'Get my pantry plan'}</button>}</footer>
+        <footer className="setup-foot">{ready ? <button type="button" className="btn" disabled={pantryBusy} onClick={confirmPantry}>{sourcePlan ? 'Confirm and update my plan' : 'Start my plan'}</button> : !need && <button type="button" className="btn" disabled={pantryBusy || !ingredients.length || missingDiet || missingAllergies || missingHealth || (!(Number(profile.age) > 0) && !answers.pantryAdult)} onClick={() => generatePantry()}>{user ? 'Make my pantry plan' : 'Get my pantry plan'}</button>}</footer>
         {previewMeal && ready && <MealSheet day={reviewDays[previewMeal.d].day} meal={reviewDays[previewMeal.d].meals[previewMeal.m]} onClose={() => setPreviewMeal(null)} />}
       </div>
     )
