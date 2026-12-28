@@ -99,6 +99,7 @@ test('authenticated endpoint asks before using additions and rechecks an approve
   assert.equal(ask.data.status, 'needs_ingredients')
   assert.equal(ask.data.plan, undefined)
   assert.equal(ask.data.suggestions[0].name, 'Apple')
+  assert.equal(ask.data.suggestions[0].amount, '')
   const candidate = day(); candidate.meals[0].ingredients.push({ name: 'Apple', amount: '1 pc' })
   aiResult = { days: [candidate], gaps: [], suggestions: [] }
   const unapproved = await post({})
@@ -110,4 +111,111 @@ test('authenticated endpoint asks before using additions and rechecks an approve
   const declined = await post({ allowGaps: true })
   assert.equal(declined.data.status, 'needs_ingredients')
   assert.equal(declined.data.blocked, true)
+})
+
+test('grouped alternatives become specific options without duplicating a shared quantity', () => {
+  const suggestions = ['Vegetables (e.g., broccoli, carrots, spinach)', 'Whole grain bread or oats', 'Milk or yogurt', 'Vegetables', 'Broccoli', 'Carrots', 'Olive oil'].map(name => ({ name, amount: '100g' }))
+  const result = filterSuggestions(suggestions, [], profile)
+  assert.deepEqual(result.map(x => x.name), ['Broccoli', 'Carrots', 'Spinach', 'Whole grain bread', 'Oats', 'Milk', 'Yogurt', 'Olive oil'])
+  assert.equal(result.find(x => x.name === 'Oats').amount, '')
+  assert.equal(result.find(x => x.name === 'Olive oil').amount, '100g')
+  assert.ok(filterSuggestions(suggestions, [], { ...profile, allergies: ['Dairy'] }).every(x => !['Milk', 'Yogurt'].includes(x.name)))
+})
+
+const compactDay = label => ({
+  day: label,
+  meals: day().meals.map(m => [m.type, m.name, m.ingredients.map(i => [i.name, i.amount]), m.calories, m.protein, m.carbs, m.fat, m.fiber, m.prepTime]),
+})
+const week = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const estimatedStock = base.map(i => ({ ...i, amount: '' }))
+const responseOf = result => Response.json({ choices: [{ message: { content: typeof result === 'string' ? result : JSON.stringify(result) } }] })
+
+function mockPantry(t, responses) {
+  process.env.GROQ_API_KEY = 'test'
+  process.env.VITE_SUPABASE_URL = 'https://test.supabase.co'
+  process.env.VITE_SUPABASE_ANON_KEY = 'test'
+  const sent = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.endsWith('/auth/v1/user')) return Response.json({ id: 'test-user' })
+    sent.push(JSON.parse(options.body))
+    const result = responses[Math.min(sent.length - 1, responses.length - 1)]
+    return result instanceof Response ? result : responseOf(result)
+  })
+  const post = async body => {
+    const res = { status(code) { this.code = code; return this }, json(data) { return { code: this.code, data } } }
+    return pantryHandler({ method: 'POST', headers: { authorization: 'Bearer token' }, body: { profile, days: week, ingredients: estimatedStock, ...body } }, res)
+  }
+  return { sent, post }
+}
+
+test('blank quantities are estimate mode, not a shortage, across a seven-day plan', async t => {
+  const { sent, post } = mockPantry(t, [
+    { days: [], gaps: ['Many required ingredients have unspecified quantities, making it impossible to ensure enough calories.'], suggestions: [] },
+    { days: week.map(compactDay), gaps: [], suggestions: [] },
+  ])
+  const result = await post({ allowGaps: true })
+  assert.equal(result.code, 200)
+  assert.equal(result.data.status, 'ready')
+  assert.equal(result.data.days.length, 7)
+  assert.equal(result.data.days[6].day, 'Sunday')
+  assert.equal(result.data.days[0].meals[0].ingredients[0].name, 'Rice')
+  assert.ok(result.data.days[0].pantry.warnings.some(w => w.includes('Quantities were not given')))
+  assert.equal(sent.length, 2)
+  assert.match(sent[0].messages[1].content, /"amount":null/)
+  assert.match(sent[1].messages[1].content, /Blank stock quantities are explicitly allowed/)
+})
+
+test('a stock gap code without a stated stock limit cannot block a valid plan', async t => {
+  const { sent, post } = mockPantry(t, [{ days: [compactDay('Monday')], gaps: ['stock'], suggestions: [] }])
+  const result = await post({ days: ['Monday'] })
+  assert.equal(result.data.status, 'ready')
+  assert.equal(sent.length, 1)
+})
+
+test('a quantity complaint cannot block a complete valid plan', async t => {
+  const { sent, post } = mockPantry(t, [{ days: [compactDay('Monday')], gaps: ['Quantities were not specified.'], suggestions: [] }])
+  const result = await post({ days: ['Monday'] })
+  assert.equal(result.data.status, 'ready')
+  assert.equal(sent.length, 1)
+})
+
+test('malformed JSON and cut-off weekly responses are retried with compact output and checked before returning', async t => {
+  const valid = { days: week.map(compactDay), gaps: [], suggestions: [] }
+  const mock = mockPantry(t, ['not json', valid])
+  const result = await mock.post({ allowGaps: true, approved: [{ name: 'Oats', amount: '1kg' }] })
+  assert.equal(result.data.status, 'ready')
+  assert.equal(mock.sent.length, 2)
+  assert.ok(mock.sent[1].max_completion_tokens > mock.sent[0].max_completion_tokens)
+  assert.match(mock.sent[1].messages[1].content, /Oats/)
+  t.mock.restoreAll()
+  const cutOff = mockPantry(t, [Response.json({ choices: [{ finish_reason: 'length', message: { content: '{' } }] }), valid])
+  assert.equal((await cutOff.post({ allowGaps: true })).data.status, 'ready')
+  assert.equal(cutOff.sent.length, 2)
+})
+
+test('real stock limits remain enforced after a user declines additions', async t => {
+  const { post } = mockPantry(t, [{ days: week.map(compactDay), gaps: [], suggestions: [] }])
+  const result = await post({ allowGaps: true, ingredients: estimatedStock.map(i => i.name === 'Rice' ? { ...i, amount: '100g' } : i) })
+  assert.equal(result.data.status, 'needs_ingredients')
+  assert.equal(result.data.blocked, true)
+  assert.equal(result.data.suggestions.find(i => i.name === 'Rice').amount, '2000g')
+})
+
+test('declining additions never bypasses balance validation, and an inadequate plan gives actionable feedback', async t => {
+  const insufficient = { days: [{ ...day(), meals: day().meals.map(m => ({ ...m, calories: 100, protein: 5, carbs: 13, fat: 3 })) }], gaps: [], suggestions: [] }
+  const { post, sent } = mockPantry(t, [insufficient])
+  const result = await post({ days: ['Monday'], allowGaps: true })
+  assert.equal(result.code, 200)
+  assert.equal(result.data.status, 'needs_ingredients')
+  assert.equal(result.data.blocked, true)
+  assert.match(result.data.gaps[0], /balanced/)
+  assert.equal(sent.length, 2)
+})
+
+test('repeated malformed responses return a friendly retry error without claiming stock is inadequate', async t => {
+  const { post, sent } = mockPantry(t, ['not json'])
+  const result = await post({ allowGaps: true })
+  assert.equal(result.code, 502)
+  assert.match(result.data.error, /Try again or choose a shorter period/)
+  assert.equal(sent.length, 2)
 })
