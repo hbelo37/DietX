@@ -353,7 +353,7 @@ input:-webkit-autofill { -webkit-text-fill-color: var(--ink); box-shadow: inset 
 input[type='checkbox'] { appearance: none; flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid #6d695f; border-radius: 6px; cursor: pointer; }
 input[type='checkbox']:checked { background: var(--accent); border-color: var(--accent); }
 input[type='checkbox']:checked::after { content: ''; width: 5px; height: 9px; margin-top: -2px; border: solid var(--bg); border-width: 0 2px 2px 0; rotate: 45deg; }
-input:checked ~ span { color: #8b867b; text-decoration: line-through; }
+.aisle input:checked ~ span, .insights input:checked ~ span { color: #8b867b; text-decoration: line-through; }
 
 /* Saved plans */
 .plan-row { display: flex; align-items: center; gap: 20px; width: 100%; min-height: 84px; margin-top: 10px; padding: 14px 22px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); box-shadow: var(--edge); transition: background-color 200ms; }

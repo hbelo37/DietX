@@ -1,6 +1,7 @@
 import { dayTotals } from '../lib/nutrition'
 import Art from './Art'
-import { Icon } from './ui'
+import { Icon, Notice } from './ui'
+import { pantryNotice, pantryWarnings } from '../lib/pantry'
 
 const kcal = (value) => value.toLocaleString('en-US')
 const minutesOf = (meal) => Number.parseInt(meal.prepTime, 10) || 0
@@ -21,7 +22,7 @@ export function Totals({ totals, goal, label }) {
 }
 
 // One day, ready to cook from. `index` and `first` count from the start of the plan.
-export default function DayView({ days, first = 0, index, today = -1, next = -1, dates, goal, hits = [], disabled, onPick, onOpen, onSwap, children }) {
+export default function DayView({ days, first = 0, index, today = -1, next = -1, dates, goal, hits = [], disabled, onPick, onOpen, onSwap, showPantryNotice = false, children }) {
   const day = days[index - first]
   if (!day) return null
   return (
@@ -51,7 +52,9 @@ export default function DayView({ days, first = 0, index, today = -1, next = -1,
           ))}
         </section>
         <aside>
-          <section className="side"><h2>{index === today ? 'Today adds up to' : `${day.day} adds up to`}</h2><Totals totals={dayTotals(day)} goal={goal} /></section>
+          <section className="side"><h2>{index === today ? 'Today adds up to' : `${day.day} adds up to`}</h2><Totals totals={dayTotals(day)} goal={goal} />
+            {showPantryNotice && day.pantry && <div style={{ marginTop: 12 }}>{pantryWarnings([day]).length ? <Notice type="warning">{pantryNotice([day])}</Notice> : <p className="muted">Pantry-based meals.</p>}</div>}
+          </section>
           {children}
         </aside>
       </div>

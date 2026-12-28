@@ -35,7 +35,7 @@ export async function writeWeek(plan, week) {
   return { ...withDays(plan, week * 7, answer.days), preps: put(plan.preps)(answer.prep ?? []), replaced: put(plan.replaced)(answer.replaced ?? 0) }
 }
 
-// A pantry request does not scale portions or alter an active plan. It returns either questions or a reviewable draft.
+// A pantry request does not scale portions or alter an active plan. It returns one question, a reviewable draft, or a terminal unavailability result.
 export async function requestPantryPlan({ profile, care = [], ingredients, approved, allowGaps, length, source, from = 0, adultConfirmed }) {
   const startsOn = source?.startsOn ?? firstDay()
   const names = pantryDayNames(source, startsOn, from, length)
@@ -43,12 +43,12 @@ export async function requestPantryPlan({ profile, care = [], ingredients, appro
   if (answer.status !== 'ready') return answer
   const days = cleanPlan(answer).days
   const { allergies, conditions, dietType = '', dislikedFoods = [], macros: _macros, ...asks } = profile
-  const plan = { summary: 'Meals planned using your available and approved ingredients. Nutrition values are estimates.', days, length, startsOn, listFromMeals: true, target: dailyTarget(profile), care, dietary: { allergies, conditions, dietType, dislikedFoods }, asks }
+  const plan = { summary: 'Meals planned using your available and approved ingredients. Nutrition values are estimates.', days, length, startsOn, listFromMeals: true, target: dailyTarget(profile), care, dietary: { allergies, conditions, dietType, dislikedFoods }, asks, ...(adultConfirmed === true && { pantryAdultConfirmed: true }) }
   if (source) {
     const next = withDays(source, from, days)
     const preps = [...(source.preps ?? [])], replaced = [...(source.replaced ?? [])]
     for (let i = Math.floor(from / 7); i <= Math.floor((from + days.length - 1) / 7); i++) { preps[i] = []; replaced[i] = 0 }
-    return { ...answer, plan: { ...next, length: Math.max(source.length ?? 0, next.days.length), preps, replaced, listFromMeals: true, dietary: plan.dietary, asks: plan.asks, care, target: source.target?.calories ? source.target : plan.target }, reviewDays: days }
+    return { ...answer, plan: { ...next, length: Math.max(source.length ?? 0, next.days.length), preps, replaced, listFromMeals: true, dietary: plan.dietary, asks: plan.asks, care, ...(adultConfirmed === true && { pantryAdultConfirmed: true }), target: source.target?.calories ? source.target : plan.target }, reviewDays: days }
   }
   return { ...answer, plan, reviewDays: days }
 }

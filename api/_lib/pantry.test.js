@@ -104,13 +104,14 @@ test('authenticated endpoint asks before using additions and rechecks an approve
   aiResult = { days: [candidate], gaps: [], suggestions: [] }
   const unapproved = await post({})
   assert.equal(unapproved.data.status, 'needs_ingredients')
-  const accept = await post({ approved: ask.data.suggestions })
+  const accept = await post({ approved: ask.data.suggestions, allowGaps: true })
   assert.equal(accept.data.status, 'ready')
   assert.match(sent.messages[1].content, /Apple/)
   assert.deepEqual(accept.data.days[0].pantry.shopping, [{ name: 'Apple', amount: '1 pcs' }])
   const declined = await post({ allowGaps: true })
-  assert.equal(declined.data.status, 'needs_ingredients')
+  assert.equal(declined.data.status, 'unavailable')
   assert.equal(declined.data.blocked, true)
+  assert.deepEqual(declined.data.suggestions, [])
 })
 
 test('grouped alternatives become specific options without duplicating a shared quantity', () => {
@@ -195,10 +196,14 @@ test('malformed JSON and cut-off weekly responses are retried with compact outpu
 
 test('real stock limits remain enforced after a user declines additions', async t => {
   const { post } = mockPantry(t, [{ days: week.map(compactDay), gaps: [], suggestions: [] }])
-  const result = await post({ allowGaps: true, ingredients: estimatedStock.map(i => i.name === 'Rice' ? { ...i, amount: '100g' } : i) })
-  assert.equal(result.data.status, 'needs_ingredients')
+  const ingredients = estimatedStock.map(i => i.name === 'Rice' ? { ...i, amount: '100g' } : i)
+  const ask = await post({ ingredients })
+  assert.equal(ask.data.status, 'needs_ingredients')
+  assert.equal(ask.data.suggestions.find(i => i.name === 'Rice').amount, '2000g')
+  const result = await post({ allowGaps: true, ingredients })
+  assert.equal(result.data.status, 'unavailable')
   assert.equal(result.data.blocked, true)
-  assert.equal(result.data.suggestions.find(i => i.name === 'Rice').amount, '2000g')
+  assert.deepEqual(result.data.suggestions, [])
 })
 
 test('declining additions never bypasses balance validation, and an inadequate plan gives actionable feedback', async t => {
@@ -206,8 +211,9 @@ test('declining additions never bypasses balance validation, and an inadequate p
   const { post, sent } = mockPantry(t, [insufficient])
   const result = await post({ days: ['Monday'], allowGaps: true })
   assert.equal(result.code, 200)
-  assert.equal(result.data.status, 'needs_ingredients')
+  assert.equal(result.data.status, 'unavailable')
   assert.equal(result.data.blocked, true)
+  assert.deepEqual(result.data.suggestions, [])
   assert.match(result.data.gaps[0], /balanced/)
   assert.equal(sent.length, 2)
 })
@@ -218,4 +224,44 @@ test('repeated malformed responses return a friendly retry error without claimin
   assert.equal(result.code, 502)
   assert.match(result.data.error, /Try again or choose a shorter period/)
   assert.equal(sent.length, 2)
+})
+
+
+test('a partial approval is final: another model suggestion is retried internally, not shown to the user', async t => {
+  const ask = { days: [], gaps: ['fiber', 'variety'], suggestions: [{ name: 'Broccoli' }, { name: 'Carrots' }] }
+  const secondAsk = { days: [], gaps: ['variety'], suggestions: [{ name: 'Avocado' }] }
+  const valid = { days: [compactDay('Monday')], gaps: ['variety'], suggestions: [] }
+  const { post, sent } = mockPantry(t, [ask, secondAsk, valid])
+  const first = await post({ days: ['Monday'] })
+  assert.equal(first.data.status, 'needs_ingredients')
+  const result = await post({ days: ['Monday'], approved: [first.data.suggestions[0]], allowGaps: true })
+  assert.equal(result.data.status, 'ready')
+  assert.equal(result.data.suggestions, undefined)
+  assert.ok(result.data.days[0].pantry.warnings.some(w => w.includes('nutrition goals')))
+  assert.match(sent[2].messages[1].content, /final ingredient decision/)
+  assert.match(sent[2].messages[1].content, /Broccoli/)
+  assert.doesNotMatch(sent[2].messages[1].content, /Avocado/)
+})
+
+test('declining all additions can return adequate meals with a goal caution', async t => {
+  const { post } = mockPantry(t, [{ days: [compactDay('Monday')], gaps: ['variety'], suggestions: [{ name: 'Carrots' }] }])
+  assert.equal((await post({ days: ['Monday'] })).data.status, 'needs_ingredients')
+  const result = await post({ days: ['Monday'], allowGaps: true })
+  assert.equal(result.data.status, 'ready')
+  assert.equal(result.data.suggestions, undefined)
+  assert.ok(result.data.days[0].pantry.warnings.some(w => w.includes('may not meet all your nutrition goals')))
+  assert.equal(result.data.days[0].pantry.shopping.length, 0)
+})
+
+test('if no adequate plan is possible after approval, return a terminal result with no further suggestions', async t => {
+  const proposed = { days: [], gaps: ['balance'], suggestions: [{ name: 'Carrots' }, { name: 'Avocado' }] }
+  const { post, sent } = mockPantry(t, [proposed])
+  const initial = await post({ days: ['Monday'] })
+  assert.equal(initial.data.status, 'needs_ingredients')
+  assert.ok(initial.data.suggestions.length > 0)
+  const result = await post({ days: ['Monday'], approved: [initial.data.suggestions[0]], allowGaps: true })
+  assert.equal(result.data.status, 'unavailable')
+  assert.deepEqual(result.data.suggestions, [])
+  assert.equal(result.data.days, undefined)
+  assert.equal(sent.length, 3)
 })
