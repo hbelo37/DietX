@@ -1,7 +1,7 @@
 import { postJson } from './api.js'
 import { withCare } from './care.js'
 import { cleanPlan } from './nutrition.js'
-import { dayNames, firstDay, weekOf, withDays } from './plan.js'
+import { pantryDayNames, firstDay, dayNames, weekOf, withDays } from './plan.js'
 import { dailyTarget } from './target.js'
 
 async function askForDays(profile, days, avoid = []) {
@@ -38,7 +38,7 @@ export async function writeWeek(plan, week) {
 // A pantry request does not scale portions or alter an active plan. It returns either questions or a reviewable draft.
 export async function requestPantryPlan({ profile, care = [], ingredients, approved, allowGaps, length, source, from = 0, adultConfirmed }) {
   const startsOn = source?.startsOn ?? firstDay()
-  const names = dayNames(startsOn, from, length)
+  const names = pantryDayNames(source, startsOn, from, length)
   const answer = await postJson('/api/pantry-plan', { profile, days: names, ingredients, approved, allowGaps, adultConfirmed })
   if (answer.status !== 'ready') return answer
   const days = cleanPlan(answer).days
@@ -48,7 +48,7 @@ export async function requestPantryPlan({ profile, care = [], ingredients, appro
     const next = withDays(source, from, days)
     const preps = [...(source.preps ?? [])], replaced = [...(source.replaced ?? [])]
     for (let i = Math.floor(from / 7); i <= Math.floor((from + days.length - 1) / 7); i++) { preps[i] = []; replaced[i] = 0 }
-    return { ...answer, plan: { ...next, length: Math.max(source.length ?? 0, next.days.length), preps, replaced, listFromMeals: true }, reviewDays: days }
+    return { ...answer, plan: { ...next, length: Math.max(source.length ?? 0, next.days.length), preps, replaced, listFromMeals: true, dietary: plan.dietary, asks: plan.asks, care, target: source.target?.calories ? source.target : plan.target }, reviewDays: days }
   }
   return { ...answer, plan, reviewDays: days }
 }

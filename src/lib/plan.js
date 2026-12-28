@@ -10,6 +10,17 @@ export function firstDay(now = new Date()) {
 }
 export const dayNames = (start, from, count) => Array.from({ length: count }, (_, i) => DAYS[dateFrom(start, from + i).getDay()])
 
+// Pantry updates also work on older undated plans without assigning invented dates.
+export function pantryDayNames(source, startsOn, from, count) {
+  if (!source || source.startsOn) return dayNames(startsOn, from, count)
+  const existing = source.days.slice(from, from + count).map(day => DAYS.find(name => name.toLowerCase() === String(day.day).toLowerCase()))
+  if (!existing.length || existing.some(name => !name) || new Set(existing).size !== existing.length) throw new Error('This older plan has invalid day labels. Create a new pantry plan instead.')
+  const last = DAYS.indexOf(existing.at(-1))
+  const names = [...existing, ...Array.from({ length: count - existing.length }, (_, i) => DAYS[(last + i + 1) % 7])]
+  if (new Set(names).size !== names.length) throw new Error('This older plan has irregular day labels. Create a new pantry plan instead.')
+  return names
+}
+
 // Older plans have no dates, only weekdays.
 export const dateOf = (plan, index) => (plan.startsOn ? dateFrom(plan.startsOn, index) : null)
 
