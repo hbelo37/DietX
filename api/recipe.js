@@ -13,7 +13,7 @@ export function checkRecipe(answer) {
 }
 
 // Writes the recipe for one meal, using what the plan says goes in it.
-export default handlePost(async ({ meal, dietary }) => {
+export default handlePost(async ({ meal, dietary, pantry }) => {
   const ingredients = list(meal?.ingredients).map((ing) => text(`${ing?.name ?? ''} ${ing?.amount ?? ''}`, 80)).filter(Boolean)
   if (!meal?.name || ingredients.length === 0) throw new HttpError(400, 'This meal has no ingredients to cook with.')
   if (!Array.isArray(dietary?.allergies)) throw new HttpError(400, 'Missing allergy details. Please reload the page and try again.')
@@ -22,7 +22,7 @@ export default handlePost(async ({ meal, dietary }) => {
   const minutes = Number.parseInt(meal.prepTime, 10)
   const prompt = `You are a chef writing for a home cook. Write the recipe for "${text(meal.name, 150)}", for one person.
 Ingredients: ${ingredients.join(', ')}
-You may add only water, salt, and common dry spices. Nothing else.
+${pantry === true ? 'Use only the listed ingredients and water. Do not suggest or add oil, salt, spices, garnishes, substitutes or other foods unless explicitly listed.' : 'You may add only water, salt, and common dry spices. Nothing else.'}
 ${minutes > 0 ? `It should take about ${minutes} minutes.` : ''}
 Diet type: ${text(dietary.dietType, 60) || 'none'}. Health conditions: ${list(dietary.conditions).map((c) => text(c, 60)).join(', ') || 'none'}.
 Allergies: ${allergies.join(', ') || 'none'}. NEVER include these or anything made from them, including as a garnish or a suggestion.

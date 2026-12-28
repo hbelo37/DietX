@@ -25,7 +25,7 @@ export function fullProfile({ way, macros, ...rest }) {
   const real = (list) => (list ?? []).filter(x => x !== 'None')
   return {
     ...Object.fromEntries(extras.map(({ key, start }) => [key, start])),
-    ...Object.fromEntries(Object.entries(answers).filter(([, value]) => value)),
+    ...Object.fromEntries(Object.entries(answers).filter(([key, value]) => value && !key.startsWith('pantry'))),
     allergies: real(answers.allergies),
     conditions: real(answers.conditions),
     medicines: real(answers.medicines),

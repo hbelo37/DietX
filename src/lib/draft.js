@@ -51,4 +51,4 @@ export function clearDraft() {
 
 // With allergies answered they are at, or close to, the end. The questions open at the first one still missing.
 export const guestIsReady = () => Boolean(readGuest()?.allergies?.length)
-export const afterSignIn = () => (guestIsReady() ? '/onboarding?step=review' : '/dashboard')
+export const afterSignIn = () => (guestIsReady() ? (readGuest()?.pantryResume ? '/onboarding?step=pantry' : '/onboarding?step=review') : '/dashboard')

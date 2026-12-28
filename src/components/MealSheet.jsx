@@ -42,7 +42,7 @@ export default function MealSheet({ day, meal, why = [], others, working, disabl
         {meal.out ? (
           <div className="panel-body">
             <p className="muted">You planned to eat out, so nothing is cooked and nothing is on the grocery list.</p>
-            <button type="button" className="btn" disabled={disabled} onClick={onBack}>Plan {meal.name} again</button>
+            {onBack && <button type="button" className="btn" disabled={disabled} onClick={onBack}>Plan {meal.name} again</button>}
           </div>
         ) : (
           <div className="panel-body">
@@ -51,8 +51,8 @@ export default function MealSheet({ day, meal, why = [], others, working, disabl
 
             {!others && working !== 'others' && (
               <div className="panel-actions">
-                <button type="button" className="btn" disabled={disabled} onClick={onSwap}><Icon name="swap" />Swap this meal</button>
-                {steps.length === 0 && meal.ingredients.length > 0 && <button type="button" className="btn btn-quiet" disabled={disabled} onClick={onRecipe}>{working === 'recipe' ? 'Writing it…' : 'Get the recipe'}</button>}
+                {onSwap && <button type="button" className="btn" disabled={disabled} onClick={onSwap}><Icon name="swap" />Swap this meal</button>}
+                {onRecipe && steps.length === 0 && meal.ingredients.length > 0 && <button type="button" className="btn btn-quiet" disabled={disabled} onClick={onRecipe}>{working === 'recipe' ? 'Writing it…' : 'Get the recipe'}</button>}
               </div>
             )}
             {error && <p className="notice" role="alert">{error}</p>}
@@ -90,7 +90,7 @@ export default function MealSheet({ day, meal, why = [], others, working, disabl
                 <ul className="rows" aria-label="Ingredients">
                   {meal.ingredients.map((ing, i) => (
                     <li key={i}>
-                      <span>{ing.name}{ing.or && <button type="button" className="or" disabled={disabled} onClick={() => onUse(i)} aria-label={`Use ${ing.or} instead of ${ing.name}`}>or {ing.or}</button>}</span>
+                      <span>{ing.name}{ing.or && onUse && <button type="button" className="or" disabled={disabled} onClick={() => onUse(i)} aria-label={`Use ${ing.or} instead of ${ing.name}`}>or {ing.or}</button>}</span>
                       <span>{ing.amount}</span>
                     </li>
                   ))}
@@ -104,7 +104,7 @@ export default function MealSheet({ day, meal, why = [], others, working, disabl
                 {steps.length > 1 ? <ol className="steps" aria-label="Cooking steps">{steps.map((step, i) => <li key={i}>{step}</li>)}</ol> : <p className="steps">{steps[0]}</p>}
                 {meal.tip && <p className="muted tip">{meal.tip}</p>}
               </section>
-            ) : (others || working === 'others') && meal.ingredients.length > 0 && <button type="button" className="btn btn-quiet wide" disabled={disabled} onClick={onRecipe}>{working === 'recipe' ? 'Writing the recipe…' : 'Get the recipe'}</button>}
+            ) : onRecipe && (others || working === 'others') && meal.ingredients.length > 0 && <button type="button" className="btn btn-quiet wide" disabled={disabled} onClick={onRecipe}>{working === 'recipe' ? 'Writing the recipe…' : 'Get the recipe'}</button>}
 
             {onCoach && <button type="button" className="coach-line" onClick={onCoach}><Icon name="say" /><span>Cooking this? Ask your coach</span><Icon name="next" /></button>}
 

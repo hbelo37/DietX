@@ -8,9 +8,9 @@ const tickOf = (item) => `${item.item} ${item.amount ?? ''}`.trim()
 
 const STAPLES = 'Oils, spices and extras'
 
-export default function Groceries({ items: list, planId, week = 0, preview }) {
+export default function Groceries({ items: list, planId, week = 0, preview, fixedPeople }) {
   const [people, setPeople] = usePeople(planId)
-  const items = list.map(item => ({ ...item, amount: forPeople(item.amount, people) }))
+  const items = list.map(item => ({ ...item, amount: forPeople(item.amount, fixedPeople ? 1 : people) }))
   const [ticked, toggle] = useTicks(planId, week ? `bought-${week}` : 'bought')
   const [copied, setCopied] = useState('')
   const left = items.filter(item => !ticked.includes(tickOf(item)))
@@ -45,11 +45,12 @@ export default function Groceries({ items: list, planId, week = 0, preview }) {
         <p role="status">{left.length > 0 ? <><strong>{left.length}</strong> to buy{bought > 0 && `, ${bought} in the basket`}</> : 'Everything is bought'}</p>
         {!preview && (
           <div className="grocery-tools">
-            <div className="stepper" role="group" aria-label="Cooking for">
+            {!fixedPeople && <div className="stepper" role="group" aria-label="Cooking for">
               <button type="button" className="round" aria-label="Fewer people" disabled={people <= 1} onClick={() => setPeople(people - 1)}><Icon name="minus" /></button>
               <span aria-live="polite">{people === 1 ? 'For 1' : `For ${people}`}</span>
               <button type="button" className="round" aria-label="More people" disabled={people >= 6} onClick={() => setPeople(people + 1)}><Icon name="plus" /></button>
-            </div>
+            </div>}
+            {fixedPeople && <span className="muted">For 1 · Pantry plan</span>}
             {left.length > 0 && <button type="button" className="text-btn" onClick={share}><Icon name="share" />{copied || 'Share list'}</button>}
           </div>
         )}

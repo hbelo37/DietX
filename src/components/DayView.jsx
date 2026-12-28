@@ -46,7 +46,7 @@ export default function DayView({ days, first = 0, index, today = -1, next = -1,
                   {meal.allergens && !meal.out && <small className="warn">Check allergens</small>}
                 </span>
               </button>
-              {!meal.out && <button type="button" className="swap" aria-label={`Swap ${meal.name}`} disabled={disabled} onClick={() => onSwap(index, m)}><Icon name="swap" /><span>Swap</span></button>}
+              {!meal.out && onSwap && <button type="button" className="swap" aria-label={`Swap ${meal.name}`} disabled={disabled} onClick={() => onSwap(index, m)}><Icon name="swap" /><span>Swap</span></button>}
             </article>
           ))}
         </section>

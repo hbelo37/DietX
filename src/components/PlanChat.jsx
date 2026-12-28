@@ -10,7 +10,7 @@ const THANKS = ['Got it.', 'Good to know.', 'Thanks.', 'Perfect.']
 const ready = 'That’s all I need. Shall I write it?'
 
 // Making a plan by talking to the coach. It fills in the same answers as the step-by-step screens.
-export default function PlanChat({ answers, update, confirmed = [], signedIn, remembered, error, onMake, onDetails }) {
+export default function PlanChat({ answers, update, confirmed = [], signedIn, remembered, error, onMake, onDetails, onPantry }) {
   const [sure, setSure] = useState(confirmed)
   const question = nextQuestion(answers, sure)
   const [messages, setMessages] = useState(() => {
@@ -92,6 +92,7 @@ export default function PlanChat({ answers, update, confirmed = [], signedIn, re
               <ul className="rows">{summaryOf(answers).map(([name, value]) => <li key={name}><span className="muted">{name}</span><span>{value}</span></li>)}</ul>
               <div className="brief-actions">
                 <button type="button" className="btn" onClick={onMake}>{signedIn ? 'Make my plan' : 'Get my plan'}</button>
+                <button type="button" className="btn btn-quiet" onClick={onPantry}>Use my pantry</button>
                 <button type="button" className="btn btn-quiet" onClick={onDetails}>Check the details</button>
               </div>
               {error && <p className="notice" role="alert">{error}</p>}
