@@ -8,7 +8,7 @@ import Groceries from '../components/Groceries'
 import Insights, { GoalCard } from '../components/Insights'
 import MealSheet from '../components/MealSheet'
 import WeekNotes from '../components/WeekNotes'
-import { AppShell, Icon, Notice, Sheet } from '../components/ui'
+import { AppShell, Icon, Sheet } from '../components/ui'
 import { useCoach } from '../context/CoachContext'
 import { quickChange, quickMealChange } from '../lib/changes'
 import { writeWeek } from '../lib/makePlan'
@@ -319,7 +319,7 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
 
   const days = weekOf(plan, week)
   const hasPantryDays = pantryWeek(view === 'today' ? Math.floor(dayIndex / 7) : week)
-  const cautions = pantryWarnings(view === 'today' ? [plan.days[dayIndex]].filter(Boolean) : days)
+  const cautions = pantryWarnings(days)
   const groceries = groceriesOf(plan, week)
   const weeks = weekCount(plan)
 
@@ -331,7 +331,7 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
   const handleExport = () => run('pdf', async () => {
     const { exportPdf } = await import('../lib/exportPdf')
     const dates = plan.startsOn ? days.map((_, i) => dateOf(plan, week * 7 + i)) : null
-    await exportPdf({ title: weeks === 1 ? title : title === 'Your week' ? `Week ${week + 1}` : `${title}, week ${week + 1}`, facts: [diet.charAt(0).toUpperCase() + diet.slice(1), hasPantryDays && 'Pantry-based meals. Nutrition estimates; check ingredient stock and labels.', ...cautions].filter(Boolean).join(' '), days, dates, goal: plan.target, prep: prepOf(plan, week), groceries, people: hasPantryDays ? 1 : peopleFor(planId) })
+    await exportPdf({ title: weeks === 1 ? title : title === 'Your week' ? `Week ${week + 1}` : `${title}, week ${week + 1}`, facts: [diet.charAt(0).toUpperCase() + diet.slice(1), hasPantry(days) && 'Pantry-based meals. Nutrition estimates; check ingredient stock and labels.', ...cautions].filter(Boolean).join(' '), days, dates, goal: plan.target, prep: prepOf(plan, week), groceries, people: hasPantryDays ? 1 : peopleFor(planId) })
     showToast('Your PDF is ready. Look in your downloads.')
   }, () => showToast('We couldn’t make your PDF. Check your connection and try again.', { type: 'error' }))
 
@@ -368,7 +368,7 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
         {isFirst && !tried.includes('hidden') && steps.some(step => !step.done) && <GettingStarted steps={steps} onHide={() => tryOut('hidden')} />}
         <GoalCard plan={plan} />
         <h2 className="part">{dayIndex === todayIndex ? 'Today’s meals' : `${plan.days[dayIndex].day}’s meals`}</h2>
-        <DayView days={dayDays} first={first} index={dayIndex} today={todayIndex} next={next} dates={dates} goal={goal} hits={hits} disabled={busy} onPick={(i) => { setHits([]); setDayIndex(i) }} onOpen={show} onSwap={isPantryDay(dayIndex) ? undefined : handleSwap}>
+        <DayView showPantryNotice days={dayDays} first={first} index={dayIndex} today={todayIndex} next={next} dates={dates} goal={goal} hits={hits} disabled={busy} onPick={(i) => { setHits([]); setDayIndex(i) }} onOpen={show} onSwap={isPantryDay(dayIndex) ? undefined : handleSwap}>
           <nav className="side side-links" aria-label="Your plan">
             <button type="button" onClick={() => { setWeek(first / 7); goTo('/week') }}><Icon name="plans" /><span>See the whole week</span><Icon name="next" /></button>
             <button type="button" onClick={() => { setWeek(first / 7); tryOut('groceries'); goTo('/groceries') }}><Icon name="basket" /><span>{toBuy > 0 ? `${toBuy} groceries for the week` : 'Groceries'}</span><Icon name="next" /></button>
@@ -406,8 +406,6 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
           </div>
         </div>
 
-        {hasPantryDays && <p className="muted">This period includes pantry-based meals. To change those meals, make a new pantry plan so we can check ingredient quantities again.</p>}
-        {cautions.length > 0 && <Notice type="warning">This pantry plan may not fully support your goals. {cautions.join(' ')}</Notice>}
         {plan.days.length === 0 ? <p className="empty-note">This plan has no meals in it.</p> : view === 'today' ? today() : (
           <>
             {view === 'groceries' ? weekPicker : (

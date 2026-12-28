@@ -40,5 +40,20 @@ export function mergePantry(base, extra) {
   return normalizePantry(items)
 }
 
-export const hasPantry = days => days.some(day => Boolean(day.pantry))
-export const pantryWarnings = days => [...new Set(days.flatMap(day => day.pantry?.warnings ?? []))]
+export const hasPantry = days => days.some(day => Boolean(day?.pantry))
+export const pantryWarnings = days => [...new Set(days.flatMap(day => day?.pantry?.warnings ?? []))]
+
+// Compact, user-facing caution. Only pass the selected day on Home; old saved
+// warnings remain readable and available in the underlying plan data.
+export function pantryNotice(days) {
+  if (!hasPantry(days)) return ''
+  const warnings = pantryWarnings(days)
+  const stock = warnings.some(w => /^Quantities were not given/i.test(w))
+  const restricted = warnings.some(w => /^Excluded due to dietary restrictions/i.test(w))
+  const goals = warnings.some(w => !/^(Quantities were not given|Excluded due to dietary restrictions)/i.test(w))
+  return [
+    goals ? 'Pantry plan may not meet your nutrition goals.' : 'Pantry-based meals.',
+    stock && 'Check estimated quantities.',
+    restricted && 'Restricted ingredients excluded.',
+  ].filter(Boolean).join(' ')
+}

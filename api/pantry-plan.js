@@ -14,7 +14,7 @@ INVENTORY
 PLANNING
 - Include every requested meal type, on every requested day, with adequate portions and variety feasible from approved foods. No recipe text. Aim for the existing targets when appropriate; never omit meals, shrink portions or invent nutrition to fit insufficient stock. Calories must approximately equal 4*protein + 4*carbs + 9*fat.
 - For a real nutritional or stated-stock gap, recommend only specific compatible individual ingredients, never categories or alternatives joined by "or" or "and". E.g. "Carrots" and "Spinach" are separate choices, not "Vegetables (carrots or spinach)". Estimate the additional quantity actually needed for the whole selected period, based on proposed meals and gaps; leave the amount blank when uncertain (not for a known stock top-up). Never suggest arbitrary shopping quantities.
-- With permission to proceed without more additions, produce a complete adequate plan using the approved foods, even if nonessential variety or goal alignment is imperfect. Do not demand optional spices/seasoning, unspecified amounts, or further additions unless a balanced plan truly cannot be made. If inadequate, return days:[] and concrete suggestions. Do not bypass safety.
+- The user gets ONE opportunity to approve additions. After the user's final decision (including partial approvals or no additions), plan only with the approved inventory, even if nonessential variety or goal alignment is imperfect. Produce a complete adequate plan whenever feasible. Do not ask for more ingredients in this final mode; if no adequate plan is possible, return days:[] and suggestions:[]. Do not bypass safety.
 
 OUTPUT
 Return only minified JSON (one line), using compact arrays to avoid truncation. The gaps array contains only applicable codes from protein,carbs,fats,fiber,variety,goals,balance,stock; empty if no gap. Each meal array is [type,name,[[ingredient,amount],...],calories,protein,carbs,fat,fiber,prepTime].
@@ -36,8 +36,12 @@ export default handlePost(async ({ profile, days, ingredients, approved = [], al
   } catch (err) { throw new HttpError(400, err.message) }
   const exclusion = excluded.length ? [`Excluded due to dietary restrictions: ${excluded.map(x => x.name).join(', ')}.`] : []
   const stock = inventory.map(item => ({ ...item, amount: item.amount || null }))
-  const prompt = `Period: ${names.length} day(s). Days: ${names.join(', ')}.\nPROFILE:\n${describeProfile(profile)}\nAPPROVED INVENTORY: ${JSON.stringify(stock)}\nUser has ${allowGaps === true ? 'declined any more additions. Produce complete adequate meals using only the approved inventory if feasible, even with goal/variety gaps. Never ask them to supply quantities.' : 'not yet accepted further additions. Ask only for actual meaningful gaps or shortages of stated quantities; otherwise return a complete plan.'}`
-  const needs = (gaps, suggestions = [], blocked = false) => ({ status: 'needs_ingredients', blocked, gaps: [...new Set([...exclusion, ...gaps])], suggestions })
+  const prompt = `Period: ${names.length} day(s). Days: ${names.join(', ')}.\nPROFILE:\n${describeProfile(profile)}\nAPPROVED INVENTORY: ${JSON.stringify(stock)}\nUser has ${allowGaps === true ? 'made their final ingredient decision. Produce complete adequate meals using only the approved inventory if feasible, even with goal/variety gaps. Do not suggest additions or ask for quantities. If no adequate plan is possible, return days:[] and suggestions:[].' : 'not yet accepted further additions. Ask only for actual meaningful gaps or shortages of stated quantities; otherwise return a complete plan.'}`
+  // A final decision never produces another question. A genuinely infeasible plan
+  // is a terminal result, with no meals and no further suggestions to approve.
+  const needs = (gaps, suggestions = [], blocked = false) => allowGaps === true
+    ? { status: 'unavailable', blocked: true, gaps: [...new Set([BLOCKED, ...exclusion, ...gaps])], suggestions: [] }
+    : { status: 'needs_ingredients', blocked, gaps: [...new Set([...exclusion, ...gaps])], suggestions }
   const startedAt = Date.now()
   let attempt = 0, retryHint = '', lastBalanceIssue = false
   const retry = (hint, message) => {
@@ -76,6 +80,7 @@ export default handlePost(async ({ profile, days, ingredients, approved = [], al
         return needs(gaps, suggestions, allowGaps === true)
       }
       if (!answer.days.length) {
+        if (canRetry && allowGaps === true) retry('The user made their final ingredient decision. Try complete adequate meals using only the approved ingredients; if truly impossible return an empty days array and no suggestions.')
         if (!suggestions.length && canRetry) retry('Return complete meals if possible, or concrete individual ingredients for a real nutritional gap.')
         return needs(gaps.length ? gaps : [BLOCKED], suggestions, allowGaps === true || !suggestions.length)
       }
@@ -84,7 +89,7 @@ export default handlePost(async ({ profile, days, ingredients, approved = [], al
       catch (err) {
         if (err instanceof PantryBalanceError) {
           lastBalanceIssue = true
-          if (!canRetry || suggestions.length) return needs([BLOCKED, ...gaps], suggestions, true)
+          if (!canRetry || (allowGaps !== true && suggestions.length)) return needs([BLOCKED, ...gaps], suggestions, true)
         }
         retry(err.message)
       }
@@ -92,7 +97,7 @@ export default handlePost(async ({ profile, days, ingredients, approved = [], al
         const targetGaps = checked.gaps.length ? ['The estimated nutrition does not match all of your targets.'] : []
         return needs([...gaps, ...targetGaps], suggestions)
       }
-      const declined = allowGaps === true ? ['You chose to continue without further ingredient additions; review whether the plan supports your goals.'] : []
+      const declined = allowGaps === true && (!approved.length || gaps.length || checked.gaps.length) ? ['This pantry plan may not meet all your nutrition goals.'] : []
       const days = checked.days.map(day => ({ ...day, pantry: { ...day.pantry, warnings: [...new Set([...day.pantry.warnings, ...exclusion, ...gaps, ...declined])] } }))
       return { status: 'ready', days, caution: [...new Set([...exclusion, ...gaps, ...checked.gaps, ...declined])] }
     }, startedAt)
