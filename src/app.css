@@ -110,6 +110,7 @@ input:-webkit-autofill { -webkit-text-fill-color: var(--ink); box-shadow: inset 
 .account-menu { position: absolute; right: 0; top: 52px; z-index: 40; width: 250px; padding: 16px; border: 1px solid var(--strong); border-radius: 18px; background: #2a2924; box-shadow: var(--edge), 0 16px 40px rgba(0, 0, 0, 0.5); }
 .account-menu p { margin-bottom: 12px; overflow-wrap: anywhere; color: var(--muted); font-size: 15px; }
 .account-menu .btn { width: 100%; border-color: var(--strong); }
+.account-menu .btn + .btn { margin-top: 8px; }
 
 /* Pages */
 .app { min-height: 100dvh; }
@@ -894,4 +895,13 @@ input[type='checkbox']:checked::after { content: ''; width: 5px; height: 9px; ma
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Installed apps can extend underneath device cutouts; preserve the existing
+   mobile navigation's bottom safe-area handling and account for top/sides. */
+@media (display-mode: standalone) {
+  body { padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  .site-bar { top: env(safe-area-inset-top); }
+  .bar { top: calc(12px + env(safe-area-inset-top)); }
+  .app .nav { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); }
 }

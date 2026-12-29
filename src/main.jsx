@@ -5,6 +5,9 @@ import { AuthProvider } from './context/DietXAuthContext'
 import './app.css'
 import App from './App'
 import ErrorBoundary from './components/ErrorBoundary'
+import { startPwa } from './lib/pwa'
+
+startPwa()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

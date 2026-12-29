@@ -8,7 +8,7 @@ import GoalDays from '../components/GoalDays'
 import Scene from '../components/Scene'
 import Statement from '../components/Statement'
 import WeekTour from '../components/WeekTour'
-import { Icon, Logo } from '../components/ui'
+import { Icon, InstallApp, Logo } from '../components/ui'
 import { quickChange } from '../lib/changes'
 import { readDraft, writeDraft } from '../lib/draft'
 import { example } from '../lib/example'
@@ -154,7 +154,7 @@ export default function Landing() {
         <div><Logo to="/" /><p>Meal plans built around you.</p></div>
         <nav aria-label="Footer">
           <div><p>DietX</p>{sections.map(([href, name]) => <a key={href} href={href}>{name}</a>)}</div>
-          <div><p>Start</p><Link to="/onboarding">Plan my week</Link><Link to="/onboarding?chat=1">Plan with the coach</Link></div>
+          <div><p>Start</p><Link to="/onboarding">Plan my week</Link><Link to="/onboarding?chat=1">Plan with the coach</Link><InstallApp /></div>
           <div><p>Account</p><Link to="/login">Sign in</Link><Link to="/signup">Create an account</Link></div>
         </nav>
         <p className="wordmark" aria-hidden="true">DietX</p>

@@ -40,3 +40,12 @@ The React Compiler is not enabled on this template because of its impact on dev 
 ## Expanding the ESLint configuration
 
 If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+
+### Install DietX as a web app
+
+- **iPhone/iPad:** open your deployed HTTPS site in Safari, choose Share → Add to Home Screen → Open as Web App (if shown) → Add.
+- **Android / desktop Chromium:** use Install DietX in the account menu or the landing-page footer when the browser offers installation. If it doesn't, use its Install app / Add to Home Screen menu option.
+- The installed app uses the same site, Supabase account, and live API endpoints. Some browsers may ask users to sign in again in the installed window.
+- No app store account is required. No native APK is produced by this PWA setup.
+- Offline support deliberately shows only a generic reconnect screen. No personal plan, authentication, API or application HTML/JS response is stored by the service worker. AI generation and loading saved plans still require internet.
+- Test with a production build served over HTTPS (localhost also works); the worker is disabled in Vite's development mode. After deployment, verify /manifest.webmanifest, /sw.js and /offline.html return the correct content, then test home-screen installation and sign-in on actual Android/iOS devices.
