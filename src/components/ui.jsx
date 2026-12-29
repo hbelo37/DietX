@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useCoach } from '../context/CoachContext'
 import { useAuth } from '../context/DietXAuthContext'
+import { getInstallMode, requestInstall, subscribeInstall } from '../lib/pwa'
 
 const icons = {
   close: <><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></>,
@@ -35,6 +36,34 @@ export function Icon({ name }) {
 
 export const Logo = ({ to }) => <Link to={to} className="logo" aria-label="DietX home">DietX</Link>
 
+// A quiet install action, using the existing button and Sheet styles. Never
+// prompt automatically or show an install button inside the installed app.
+export function InstallApp({ className = 'text-btn' }) {
+  const mode = useSyncExternalStore(subscribeInstall, getInstallMode, () => null)
+  const [help, setHelp] = useState('')
+  const [busy, setBusy] = useState(false)
+  const install = async () => {
+    if (mode !== 'prompt') { setHelp(mode); return }
+    setBusy(true)
+    try {
+      if (await requestInstall() === 'manual') setHelp('manual')
+    } finally { setBusy(false) }
+  }
+  if (mode === 'installed' || (!mode && !help)) return null
+  return <>
+    {mode && <button type="button" className={className} onClick={install} disabled={busy}><Icon name="download" />Install DietX</button>}
+    {help && <Sheet title="Install DietX" onClose={() => setHelp('')}>
+      {help === 'ios' ? <ol className="steps">
+        <li>Open DietX in Safari.</li>
+        <li>Tap the Share button (or Page Menu, then Share).</li>
+        <li>Choose Add to Home Screen.</li>
+        <li>Turn on Open as Web App if shown, then tap Add.</li>
+      </ol> : <p className="muted">Open your browser menu and choose Install app or Add to Home Screen if available.</p>}
+      <div className="extra"><button type="button" className="btn wide" onClick={() => setHelp('')}>Got it</button></div>
+    </Sheet>}
+  </>
+}
+
 export function AppShell({ children }) {
   const { user, signOut } = useAuth()
   const coach = useCoach()
@@ -54,6 +83,7 @@ export function AppShell({ children }) {
           <summary aria-label="Account">{email.charAt(0) || '·'}</summary>
           <div className="account-menu">
             <p>{email}</p>
+            <InstallApp className="btn btn-quiet" />
             <button type="button" className="btn btn-quiet" onClick={() => signOut()}>Sign out</button>
           </div>
         </details>
