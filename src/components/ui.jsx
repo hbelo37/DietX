@@ -18,6 +18,7 @@ const icons = {
   down: <polyline points="6 9 12 15 18 9" />,
   next: <polyline points="9 6 15 12 9 18" />,
   plus: <><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></>,
+  log: <><rect x="5" y="4" width="14" height="16" rx="2" /><path d="M8 9h8M8 13h8M8 17h4" /></>,
   plans: <><rect x="4" y="4" width="16" height="16" rx="3" /><line x1="4" y1="10" x2="20" y2="10" /><line x1="10" y1="10" x2="10" y2="20" /></>,
   basket: <><path d="M4 10h16l-1.5 9.5h-13z" /><path d="M8.5 10 12 4l3.5 6" /></>,
   share: <><path d="M5 12v8h14v-8" /><polyline points="8 7 12 3 16 7" /><line x1="12" y1="3" x2="12" y2="15" /></>,
@@ -75,6 +76,7 @@ export function AppShell({ children }) {
         <nav className="nav" aria-label="Primary">
           <NavLink to="/dashboard"><Icon name="home" />Home</NavLink>
           <NavLink to="/week"><Icon name="plans" />Week</NavLink>
+          <NavLink to="/log"><Icon name="log" />Log</NavLink>
           <NavLink to="/groceries"><Icon name="basket" />Groceries</NavLink>
           <NavLink to="/saved-plans"><Icon name="save" />Plans</NavLink>
         </nav>

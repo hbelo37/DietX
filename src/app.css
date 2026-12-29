@@ -905,3 +905,102 @@ input[type='checkbox']:checked::after { content: ''; width: 5px; height: 9px; ma
   .bar { top: calc(12px + env(safe-area-inset-top)); }
   .app .nav { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); }
 }
+
+/* Meal log: reuse meal rows, cards and sheets; make long food descriptions wrap. */
+.log-page { max-width: 860px; }
+.log-day-head { display: grid; grid-template-columns: auto minmax(0, 210px) 1fr; gap: 8px 12px; align-items: center; margin-bottom: 14px; }
+.log-day-head .label { margin: 0; }
+.log-day-head .muted { text-align: right; font-size: 14px; }
+.log-meals .meal-open > span { min-width: 0; overflow-wrap: anywhere; }
+.log-logged { display: inline-flex; color: var(--accent); align-items: center; gap: 4px; }
+.log-logged .icon { width: 14px; height: 14px; }
+.log-action { flex: none; min-width: 64px; margin-block: 10px; }
+.log-note { margin-top: 14px; }
+.log-suggestions { margin-top: 20px; }
+.log-suggestions > .muted { margin-top: 6px; }
+.log-suggestion { padding-block: 14px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.log-suggestion h3 { margin: 4px 0; }
+.log-reason, .meal small.meal-log-reason { margin-top: 6px; color: var(--accent); font-size: 14px; overflow-wrap: anywhere; }
+.log-confirm { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.log-confirm input { flex: none; }
+
+/* Five navigation destinations need a bottom bar before the desktop header crowds. */
+@media (max-width: 960px) {
+  .app { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+  .app .bar { position: relative; top: 0; gap: 10px; }
+  .app .new-plan { margin-left: auto; }
+  .app .nav { position: fixed; inset: auto max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); z-index: 30; margin: 0; justify-content: space-around; gap: 2px; padding: 5px; }
+  .app .nav::before { display: block; border-radius: 24px; }
+  .app .nav a { flex: 1; flex-direction: column; justify-content: center; gap: 3px; min-height: 52px; padding: 4px 0; font-size: 12px; line-height: 1.2; border-radius: 18px; }
+  .app .nav a.active { color: var(--accent); }
+  .app .nav .icon { display: block; width: 19px; height: 19px; }
+  .page { padding-bottom: 76px; }
+  .chat-btn { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  .toast { bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .jump.strip { top: 8px; }
+}
+@media (min-width: 641px) and (max-width: 960px) {
+  .panel.coach { bottom: calc(154px + env(safe-area-inset-bottom)); height: min(640px, calc(100dvh - 206px - env(safe-area-inset-bottom))); }
+}
+@media (max-width: 640px) {
+  .app .bar { padding-left: 14px; }
+  .app .new-plan { padding-inline: 10px; }
+  .app { --gutter: 14px; }
+  .page { padding-inline: 14px; padding-top: 20px; }
+  .plan-head { gap: 12px; margin-bottom: 16px; align-items: flex-start; }
+  .plan-actions { gap: 8px; width: 100%; }
+  .page .examples { margin-inline: -14px; padding-inline: 14px; }
+  .plan-actions .btn, .plan-tools .btn { max-width: 100%; white-space: normal; text-wrap: balance; }
+  .goal { padding: 18px; gap: 16px; }
+  .goal h2 { font-size: 24px; margin-bottom: 6px; }
+  .side { padding: 16px; }
+  .strip { gap: 2px; margin-bottom: 10px; }
+  .strip button { min-height: 48px; padding: 4px 0; border-radius: 12px; }
+  .strip span { font-size: 12px; }
+  .strip b { font-size: 13px; }
+  .meal { gap: 6px; padding-right: 10px; }
+  .meal-open { gap: 10px; min-height: 84px; padding: 12px 0 12px 12px; }
+  .meal-open > span { min-width: 0; overflow-wrap: anywhere; }
+  .meal .art { width: 34px; height: 34px; }
+  .meal .swap { flex: none; padding: 6px 8px; }
+  .meal .swap span { display: none; }
+  .tile-open { padding-left: 48px; min-height: 78px; }
+  .tile .art { width: 34px; height: 34px; top: calc(50% - 17px); }
+  .tile-open b { overflow-wrap: anywhere; }
+  .tile .swap, .tile:hover .swap { padding-inline: 8px; }
+  .tile .swap span { display: none; }
+  .tile .tile-kcal { white-space: normal; }
+  .week .board { padding-inline: 12px; }
+  .day.is-today::before { inset-inline: -12px; }
+  .day header { column-gap: 8px; }
+  .day h3 { font-size: 17px; }
+  .day { scroll-margin-top: 70px; }
+  .plan-bar { gap: 8px; }
+  .plan-bar .views button { padding-inline: 6px; font-size: 14px; }
+  .setup { padding-inline: 14px; }
+  .setup-main { padding-top: 16px; padding-bottom: 24px; }
+  .setup-main > h1 { margin-bottom: 14px; }
+  .setup-main > h2 { margin-top: 24px; }
+  .setup-main .extra { margin-top: 18px; }
+  .setup .lengths button { padding: 12px; min-height: 104px; }
+  .setup .body-fields { gap: 10px; }
+  .setup .body-fields .field { padding-inline: 10px; }
+  .setup .pill, .setup .tags button { padding-inline: 12px; max-width: 100%; overflow-wrap: anywhere; }
+  .setup .notice, .setup .muted, .setup .brief { overflow-wrap: anywhere; }
+  .setup .brief-actions { flex-direction: column; }
+  .setup-foot { z-index: 8; padding-top: 10px; }
+  .sheet { max-height: calc(92dvh - env(safe-area-inset-top)); overflow-y: auto; }
+  .log-day-head { grid-template-columns: auto 1fr; }
+  .log-day-head .muted { text-align: left; grid-column: 1 / -1; }
+  .log-suggestions .brief-actions > .btn { flex: 1 1 100%; }
+}
+@media (max-width: 430px) {
+  .setup .body-fields:has(input[id^="quantity-"]) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 375px) {
+  .app .nav a { font-size: 11px; }
+  .setup .body-fields { grid-template-columns: minmax(0, 1fr); }
+  .strip b { font-size: 12px; }
+  .strip span { font-size: 11px; }
+  .panel header h2 { max-width: calc(100% - 100px); font-size: 22px; }
+}
