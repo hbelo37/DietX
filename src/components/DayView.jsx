@@ -44,6 +44,7 @@ export default function DayView({ days, first = 0, index, today = -1, next = -1,
                   <small><span className="cap">{String(meal.type ?? '').toLowerCase()}</span>{next === m && <em>Up next</em>}</small>
                   <b>{meal.out ? 'Eating out' : meal.name}</b>
                   {!meal.out && <small>{kcal(meal.calories)} kcal{minutesOf(meal) > 0 && `, ${minutesOf(meal)} min`}<span className="more-detail">, {meal.protein}g protein</span></small>}
+                  {meal.logReason && !meal.out && <small className="meal-log-reason">{meal.logReason}</small>}
                   {meal.allergens && !meal.out && <small className="warn">Check allergens</small>}
                 </span>
               </button>

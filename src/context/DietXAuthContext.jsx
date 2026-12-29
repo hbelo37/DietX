@@ -87,15 +87,18 @@ export function AuthProvider({ children }) {
   }, [])
 
   // Updates the saved plan when there is one, otherwise saves a new one. Returns its id.
-  const storeMealPlan = useCallback(async (id, planName, planData) => {
+  const storeMealPlan = useCallback(async (id, planName, planData, expectedUpdatedAt) => {
     const u = (await supabase.auth.getUser()).data.user
     if (!u) throw new Error('You must be signed in to save a meal plan')
 
     if (id) {
-      const { data, error } = await supabase.from('saved_meal_plans')
-        .update({ plan_data: planData, updated_at: new Date().toISOString() }).eq('id', id).select('id')
+      let update = supabase.from('saved_meal_plans')
+        .update({ plan_data: planData, updated_at: new Date().toISOString() }).eq('id', id)
+      if (expectedUpdatedAt) update = update.eq('updated_at', expectedUpdatedAt)
+      const { data, error } = await update.select('id')
       if (error) throw new Error(error.message || 'Could not save meal plan.')
       if (data?.length) return id
+      if (expectedUpdatedAt) throw new Error('Your active plan changed. Refresh before saving.')
     }
     const { data, error } = await supabase.from('saved_meal_plans')
       .insert({ user_id: u.id, plan_name: planName, plan_data: planData }).select('id').single()

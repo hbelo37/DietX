@@ -6,6 +6,7 @@ import SavedMealPlans from './pages/SavedMealPlans'
 import Dashboard from './pages/DietXDashboard'
 import { afterSignIn } from './lib/draft'
 import Landing from './pages/Landing'
+import MealLog from './pages/MealLog'
 import CoachProvider from './components/Coach'
 
 function NotFound() {
@@ -102,6 +103,8 @@ export default function DietXApp() {
           </ProtectedRoute>
         }
       />
+
+      <Route path="/log" element={<ProtectedRoute><MealLog /></ProtectedRoute>} />
 
       {/* Default */}
       <Route path="/" element={<Home />} />

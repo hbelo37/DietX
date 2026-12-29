@@ -7,7 +7,7 @@ export const EVERYDAY = /\b(oil|ghee|salt|pepper|onions?|garlic|ginger|lemons?|l
 export function whyThisMeal(plan, dayIndex, mealIndex) {
   const day = plan.days[dayIndex]
   const meal = day.meals[mealIndex]
-  const reasons = []
+  const reasons = meal.logReason ? [meal.logReason] : []
   const share = meal.protein / (dayTotals(day).protein || 1)
   if (meal.protein >= 15 && share > 1.1 / day.meals.length) reasons.push(`Brings ${meal.protein}g of protein, ${Math.round(share * 100)}% of the day`)
 
