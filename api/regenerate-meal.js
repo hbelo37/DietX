@@ -29,7 +29,7 @@ ${reason ? `Why it is being replaced: "${text(reason, 300)}"\n` : ''}Make them c
 
 Dietary needs - these override everything else:
 - Allergies: ${allergies.join(', ') || 'none'}. NEVER include these or anything made from them, including sauces and garnishes.
-- Preferred cuisine: ${cuisineLabel(dietary.cuisineRegion)} (prefer when compatible with restrictions and the request).
+- Preferred cuisine: ${cuisineLabel(dietary.cuisineRegion)} (prefer familiar dishes and locally common ingredients when compatible with restrictions and the request).
 - Diet type: ${text(dietary.dietType, 60) || 'none'}
 - Health conditions: ${list(dietary.conditions).join(', ') || 'none'}
 - Foods they dislike: ${list(dietary.dislikedFoods).join(', ') || 'none'}

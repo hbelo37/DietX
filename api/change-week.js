@@ -38,7 +38,7 @@ ${week.map((day) => `${text(day.day, 12)}: ${day.meals.map((meal) => `${text(mea
 
 Their needs - these override the request:
 - Allergies: ${allergies.join(', ') || 'none'}. NEVER include these or anything made from them.
-- Preferred cuisine: ${cuisineLabel(dietary.cuisineRegion)} (prefer when compatible with restrictions and the request).
+- Preferred cuisine: ${cuisineLabel(dietary.cuisineRegion)} (prefer familiar dishes and locally common ingredients when compatible with restrictions and the request).
 - Diet: ${text(dietary.dietType, 60) || 'none'}. Health: ${list(dietary.conditions).join(', ') || 'none'}. Dislikes: ${list(dietary.dislikedFoods).join(', ') || 'none'}
 
 What you can do, for each change:

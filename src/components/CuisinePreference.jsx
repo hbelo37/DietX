@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { CUISINE_OPTIONS, cuisineValue, getDeviceCuisine } from '../lib/cuisine.js'
+import { CUISINE_OPTIONS, LOCAL_FOOD_OPTIONS, cuisineValue } from '../lib/cuisine.js'
+import { getDeviceCuisine } from '../lib/location.js'
 
 export default function CuisinePreference({ value, onChange }) {
   const id = useId()
@@ -13,17 +14,18 @@ export default function CuisinePreference({ value, onChange }) {
     try {
       const region = await getDeviceCuisine()
       if (token !== request.current) return
-      if (region) { onChange(region); setMessage('Suggested from your approximate location. You can change it.') }
+      if (region) { onChange(region); setMessage('Suggested food region from your location. You can change it.') }
       else setMessage('No regional match for this location. Choose a cuisine manually.')
     } catch (error) { if (token === request.current) setMessage(error.message) }
     finally { if (token === request.current) setLocating(false) }
   }
   return <div className="extra cuisine-preference">
-    <label className="label" htmlFor={id}>Preferred cuisine (optional)</label>
+    <label className="label" htmlFor={id}>Preferred cuisine or food region (optional)</label>
     <select id={id} className="field" value={cuisineValue(value)} onChange={e => { request.current++; setLocating(false); setMessage(''); onChange(e.target.value) }}>
-      {CUISINE_OPTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      <optgroup label="Cuisine styles">{CUISINE_OPTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</optgroup>
+      <optgroup label="Local foods by country or region">{LOCAL_FOOD_OPTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</optgroup>
     </select>
     <button type="button" className="text-btn" disabled={locating} onClick={locate}>{locating ? 'Finding your region…' : 'Use my location'}</button>
-    <p className="muted">{message || 'Suggest Indian regional food from your device location. Only the cuisine preference is saved.'}</p>
+    <p className="muted">{message || 'Suggest local dishes and ingredients from your device location. Only the food region is saved.'}</p>
   </div>
 }
