@@ -18,6 +18,7 @@ import DayView from '../components/DayView'
 import MealSheet from '../components/MealSheet'
 import FoodInput from '../components/FoodInput'
 import PlanChat from '../components/PlanChat'
+import CuisinePreference from '../components/CuisinePreference'
 import { Icon, Notice, Pill } from '../components/ui'
 import MealPlan from './MealPlan'
 
@@ -398,6 +399,7 @@ export default function Onboarding() {
               <h2 className="extra">How long shall we plan?</h2>
               <div className="lengths" role="group" aria-label="Pantry plan duration">{[1, 7].map(days => <button type="button" key={days} aria-pressed={pantryLength === days} onClick={() => editPantry({ pantryDuration: days })}><span className="dots" aria-hidden="true">{Array.from({ length: days }, (_, i) => <i key={i} />)}</span><b>{days === 1 ? '1 day' : '1 week'}</b><small>{days === 1 ? 'One day of meals' : 'Seven days of meals'}</small></button>)}</div>
               {sourcePlan && <><label className="label extra" htmlFor="pantry-from">Starting day</label><select className="field" id="pantry-from" value={pantryFrom} onChange={e => editPantry({ pantryFrom: Number(e.target.value) })}>{sourcePlan.days.map((day, i) => <option key={i} value={i}>{dateOf(sourcePlan, i)?.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }) ?? day.day}</option>)}</select><p className="muted">Replaces {pantryLength === 1 ? 'the selected day' : 'seven days starting here'} after confirmation.{pantryFrom + pantryLength > sourcePlan.days.length && ' This will also extend your plan.'}</p></>}
+              <CuisinePreference value={profile.cuisineRegion} onChange={cuisineRegion => editPantry({ cuisineRegion })} />
               <h2 className="extra">Available ingredients</h2>
               <FoodInput id="pantry-food" label="Add ingredients" placeholder="Type an ingredient, press Enter" tags={ingredients.map(i => i.name)} setTags={names => editPantry({ pantryIngredients: names.filter((name, i) => names.findIndex(n => pantryKey(n) === pantryKey(name)) === i).map(name => ingredients.find(i => pantryKey(i.name) === pantryKey(name)) ?? { name, amount: '' }) })} />
               {ingredients.length > 0 && <><p className="muted extra">Quantities are optional. Leave them blank for estimated portions, or enter your total stock for this period (e.g. 500g, 1kg, 250ml or 3 pcs).</p><div className="body-fields">{ingredients.map(item => <div key={item.name}><label className="label" htmlFor={`quantity-${pantryKey(item.name)}`}>{item.name}</label><input id={`quantity-${pantryKey(item.name)}`} className="field" value={item.amount} placeholder="Quantity (optional)" onChange={e => editPantry({ pantryIngredients: ingredients.map(i => i.name === item.name ? { ...i, amount: e.target.value } : i) })} /></div>)}</div></>}
@@ -571,6 +573,7 @@ export default function Onboarding() {
 
             <h2>Make it yours</h2>
             <p className="muted">Optional. These are set to what suits most people.</p>
+            <CuisinePreference value={answers.cuisineRegion} onChange={cuisineRegion => update({ cuisineRegion })} />
             {extras.map(({ key, short, start: usual, options }) => (
               <div key={key} className="extra">
                 <p id={key}>{short}</p>

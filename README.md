@@ -6,7 +6,8 @@
 |---|---|
 | `GROQ_API_KEY` | Server only (`api/`). Never give it a `VITE_` prefix: those are published in the site's JavaScript. |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Browser and server |
-| `VITE_USDA_API_KEY` | Browser (food search) |
+| `VITE_USDA_API_KEY` | Browser (food search); fallback for journal API |
+| `USDA_API_KEY` | Optional server-only key for journal food search; manual entry works without it |
 
 ## Running locally
 
