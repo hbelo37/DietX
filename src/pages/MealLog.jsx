@@ -7,19 +7,21 @@ import { usePlans } from '../lib/usePlans'
 import { postJson } from '../lib/api'
 import { cleanPlan, dayTotals } from '../lib/nutrition'
 import { savedPantryProfile } from '../lib/pantryProfile'
-import { applyMealSuggestions, localDate, logDays, logEntries, logFor, mealKey, removeLog, samePlan, upcomingMeals, writeLog } from '../lib/mealLog'
+import { applyMealSuggestions, localDate, logDays, logEntries, logFor, logSlots, mealKey, mergeDraftLogs, readDraftLogs, removeLog, samePlan, saveDraftLogs, upcomingMeals, writeLog } from '../lib/mealLog'
 
 const statusText = { planned: 'As planned', modified: 'Modified meal', different: 'Different meal' }
 
-function LogEditor({ meal, entry, onClose, onSave, onDelete, busy, error }) {
-  const [status, setStatus] = useState(entry?.status ?? 'planned')
-  const [description, setDescription] = useState(entry?.status !== 'planned' ? entry?.name ?? '' : '')
+function LogEditor({ meal, entry, slots, onPick, onClose, onSave, onDelete, busy, error }) {
+  const [status, setStatus] = useState(meal.unplanned ? 'different' : entry?.status ?? 'planned')
+  const [description, setDescription] = useState(meal.unplanned || entry?.status !== 'planned' ? entry?.name ?? '' : '')
   return <Sheet title={entry ? 'Edit meal log' : 'Log your meal'} onClose={busy ? () => {} : onClose}>
-    <p className="muted"><span className="cap">{String(meal.type).toLowerCase()}</span> · {meal.out ? 'Eating out' : meal.name}</p>
+    {slots && <div className="extra"><label className="label" htmlFor="meal-type">Meal</label><select id="meal-type" className="field" disabled={busy} value={meal.type} onChange={e => onPick(slots.find(m => m.type === e.target.value))}>{slots.map(m => <option key={m.type} value={m.type}>{m.type.toLowerCase().replace(/^./, c => c.toUpperCase())}</option>)}</select></div>}
+    {!slots && <p className="muted cap">{String(meal.type).toLowerCase()}</p>}
+    {!meal.unplanned && <p className="muted">Planned: {meal.name}</p>}
     <form onSubmit={e => { e.preventDefault(); onSave(status, description) }}>
-      <div className="pills" role="group" aria-label="What did you eat?">
+      {!meal.unplanned && <div className="pills extra" role="group" aria-label="What did you eat?">
         {Object.entries(statusText).map(([key, label]) => <Pill key={key} selected={status === key} onClick={() => setStatus(key)}>{label}</Pill>)}
-      </div>
+      </div>}
       {status !== 'planned' && <div className="extra"><label className="label" htmlFor="actual-meal">What did you eat?</label><textarea id="actual-meal" className="field" rows={3} value={description} maxLength={600} required onChange={e => setDescription(e.target.value)} placeholder="e.g. Dal rice and a bowl of curd; portions if you know them" /></div>}
       <Notice>{error}</Notice>
       <div className="sheet-actions">
@@ -32,11 +34,12 @@ function LogEditor({ meal, entry, onClose, onSave, onDelete, busy, error }) {
 }
 
 function ActiveMealLog({ latest, onStored }) {
-  const { getSavedMealPlans, storeMealPlan, getPreferences } = useAuth()
-  const [plan, setPlan] = useState(() => cleanPlan(latest.plan_data))
+  const { user, getSavedMealPlans, storeMealPlan, getPreferences } = useAuth()
+  const [plan, setPlan] = useState(() => mergeDraftLogs(cleanPlan(latest?.plan_data), readDraftLogs(user?.id)))
   const days = logDays(plan)
-  const [date, setDate] = useState(days[0]?.date ?? '')
+  const [pickedDate, setDate] = useState(days[0].date)
   const [edit, setEdit] = useState(null)
+  const [pickSlot, setPickSlot] = useState(false)
   const [working, setWorking] = useState('')
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
@@ -48,10 +51,12 @@ function ActiveMealLog({ latest, onStored }) {
     getPreferences().then(value => { if (active) setPreferences(value) }).catch(() => {})
     return () => { active = false }
   }, [getPreferences])
-  const selected = days.find(x => x.date === date)
-  const day = plan.days[selected?.index]
+  const selected = days.find(x => x.date === pickedDate) ?? days[0]
+  const date = selected.date
+  const day = plan.days[selected.index]
   const entries = logEntries(plan, date)
-  const future = selected ? upcomingMeals(plan, selected.index, date) : []
+  const slots = logSlots(plan, date)
+  const future = upcomingMeals(plan, selected.index, date)
   const profileFor = source => {
     const details = savedPantryProfile(source, preferences)
     const age = details.profile.age
@@ -64,10 +69,17 @@ function ActiveMealLog({ latest, onStored }) {
 
   // Avoid overwriting another plan or a newer edit while the log is open.
   const persist = async (next, before) => {
-    const current = (await getSavedMealPlans())[0]
-    if (current?.id !== latest.id || !samePlan(cleanPlan(current.plan_data), before)) throw new Error('Your active plan changed. Refresh before saving.')
     const cleaned = cleanPlan(next)
+    if (!latest) {
+      saveDraftLogs(user?.id, cleaned.mealLog ?? [])
+      setPlan(cleaned)
+      return
+    }
+    const current = (await getSavedMealPlans())[0]
+    const localLogs = readDraftLogs(user?.id)
+    if (current?.id !== latest.id || !samePlan(mergeDraftLogs(cleanPlan(current.plan_data), localLogs), before)) throw new Error('Your active plan changed. Refresh before saving.')
     await storeMealPlan(latest.id, latest.plan_name, cleaned, current.updated_at)
+    if (localLogs.length) { try { saveDraftLogs(user?.id, []) } catch { /* merged entries are already saved */ } }
     setPlan(cleaned)
     onStored(cleaned)
   }
@@ -76,6 +88,7 @@ function ActiveMealLog({ latest, onStored }) {
     setSuggestions([])
     if (!selected || date !== localDate(new Date())) { setNote('Meal log saved.'); return }
     const d = next.days[selected.index]
+    if (!d) { setNote('Meal log saved. There is no planned meal to change for this date.'); return }
     if (d.pantry) { setNote('Meal log saved. Your pantry meals stay unchanged; replan from your remaining ingredients if needed.'); return }
     const upcoming = upcomingMeals(next, selected.index, date)
     if (!upcoming.length) { setNote('Meal log saved. No upcoming meals need changes.'); return }
@@ -124,19 +137,22 @@ function ActiveMealLog({ latest, onStored }) {
     finally { setWorking('') }
   }
 
+  const openLog = (meal, chooseType = false) => { setPickSlot(chooseType); setEdit(meal); setError('') }
+  const firstUnlogged = slots.find(meal => !logFor(plan, date, meal.type)) ?? slots[0]
   return <main className="page log-page">
-    <div className="plan-head"><div><h1>Meal log</h1><p className="muted">Record what you ate. Review updates to upcoming meals.</p></div></div>
-    {days.length === 0 ? <section className="card"><h2>No plan days to log yet</h2><p className="muted">You can log meals when your current plan starts.</p><Link className="text-btn" to="/dashboard">View my plan</Link></section> : <>
-      <div className="log-day-head"><label className="label" htmlFor="log-day">Date</label><select className="field" id="log-day" disabled={Boolean(working)} value={date} onChange={e => { setDate(e.target.value); setSuggestions([]); setNote(''); setError('') }}>{days.map(x => <option key={x.date} value={x.date}>{x.label}</option>)}</select><p className="muted">{entries.length} of {day?.meals.length ?? 0} meals logged</p></div>
+    <div className="plan-head"><div><h1>Meal log</h1><p className="muted">Record what you ate. Review updates to upcoming meals.</p></div><button className="btn log-add" type="button" disabled={Boolean(working)} onClick={() => openLog(firstUnlogged, true)}><Icon name="plus" />Log a meal</button></div>
+    {!latest && <p className="muted log-note">Logs are saved on this device until you create a plan and save a log. <Link className="text-btn" to="/onboarding">Create a plan</Link></p>}
+    <>
+      <div className="log-day-head"><label className="label" htmlFor="log-day">Date</label><select className="field" id="log-day" disabled={Boolean(working)} value={date} onChange={e => { setDate(e.target.value); setSuggestions([]); setNote(''); setError('') }}>{days.map(x => <option key={x.date} value={x.date}>{x.label}</option>)}</select><p className="muted">{entries.length} {entries.length === 1 ? 'meal' : 'meals'} logged</p></div>
       <section className="meals log-meals" aria-label="Meals to log">
-        {day?.meals.map(meal => {
+        {slots.map(meal => {
           const entry = logFor(plan, date, meal.type)
           return <article className="meal" key={meal.type}>
-            <button className="meal-open" type="button" disabled={Boolean(working)} onClick={() => { setEdit(meal); setError('') }}>
-              {!meal.out && <Art meal={meal} />}
-              <span><small className="cap">{String(meal.type).toLowerCase()}</small><b>{entry?.name || (meal.out ? 'Eating out' : meal.name)}</b><small>{entry ? <span className="log-logged"><Icon name="check" /> {statusText[entry.status]}</span> : 'Not logged'}</small></span>
+            <button className="meal-open" type="button" disabled={Boolean(working)} onClick={() => openLog(meal)}>
+              <Art meal={entry ? { name: entry.name } : meal} />
+              <span><small className="cap">{String(meal.type).toLowerCase()}</small><b>{entry?.name || (meal.unplanned ? 'Add what you ate' : meal.name)}</b><small>{entry ? <span className="log-logged"><Icon name="check" /> {statusText[entry.status]}</span> : 'Not logged'}</small></span>
             </button>
-            <button className="btn btn-quiet btn-small log-action" type="button" disabled={Boolean(working)} onClick={() => { setEdit(meal); setError('') }}>{entry ? 'Edit' : 'Log'}</button>
+            <button className="btn btn-quiet btn-small log-action" type="button" disabled={Boolean(working)} onClick={() => openLog(meal)}>{entry ? 'Edit' : 'Log'}</button>
           </article>
         })}
       </section>
@@ -153,15 +169,16 @@ function ActiveMealLog({ latest, onStored }) {
         {needsAdult && <label className="log-confirm"><input type="checkbox" checked={adult} onChange={e => setAdult(e.target.checked)} /> I confirm I am 18 or older.</label>}
         {canSuggest && <button type="button" className="btn btn-quiet" onClick={retrySuggestions}>Suggest updates for upcoming meals</button>}
       </section>}
-    </>}
-    {edit && <LogEditor key={edit.type} meal={edit} entry={logFor(plan, date, edit.type)} busy={working === 'save'} error={error} onClose={() => setEdit(null)} onSave={save} onDelete={() => save(null, '', true)} />}
+    </>
+    {edit && <LogEditor key={edit.type} meal={edit} entry={logFor(plan, date, edit.type)} slots={pickSlot ? slots : null} onPick={setEdit} busy={working === 'save'} error={error} onClose={() => setEdit(null)} onSave={save} onDelete={() => save(null, '', true)} />}
   </main>
 }
 
 export default function MealLog() {
+  const { user } = useAuth()
   const { plans, setPlans, error } = usePlans()
   const latest = plans?.[0]
   return <AppShell>
-    {latest ? <ActiveMealLog key={latest.id} latest={latest} onStored={next => setPlans(prev => prev.map(p => p.id === latest.id ? { ...p, plan_data: next } : p))} /> : <main className="page"><h1>Meal log</h1><Notice>{error}</Notice>{plans ? <section className="empty"><p className="muted">Create a diet plan to start logging meals.</p><Link to="/onboarding" className="btn">Make my first plan</Link></section> : !error && <p className="empty-note" role="status">Loading your plan…</p>}</main>}
+    {plans ? <ActiveMealLog key={user?.id + ':' + (latest?.id ?? 'no-plan')} latest={latest} onStored={next => setPlans(prev => prev.map(p => p.id === latest?.id ? { ...p, plan_data: next } : p))} /> : <main className="page"><h1>Meal log</h1><Notice>{error}</Notice>{!error && <p className="empty-note" role="status">Loading your plan…</p>}</main>}
   </AppShell>
 }
