@@ -46,7 +46,7 @@ function AllergySheet({ onSubmit, onClose }) {
 
 // A plan and everything you can do with it. At home its parts are pages (`view`); anywhere else they are tabs.
 // `onStore` saves the plan after every change, so nothing depends on remembering to save.
-export default function MealPlan({ plan: initialPlan, planId, view, isFirst, title = 'Your plan', intro, onStart, onBack, backLabel = 'All plans', onStore, onDelete, children }) {
+export default function MealPlan({ plan: initialPlan, planId, view, isFirst, title = 'Your plan', intro, onStart, onBack, backLabel = 'All plans', onStore, onDelete, planActive, onActivate, children }) {
   const [plan, setPlan] = useState(() => cleanPlan(initialPlan))
   const now = whereIsToday(plan)
   const [week, setWeek] = useState(Math.floor(now.index / 7))
@@ -401,6 +401,8 @@ export default function MealPlan({ plan: initialPlan, planId, view, isFirst, tit
             {/* Older plans don't hold what is needed to write them again. */}
             {(view === 'week' || !view) && !hasPantryDays && plan.asks && days.length > 0 && <button type="button" className="btn btn-quiet" onClick={() => handleWeek(week)} disabled={busy}>New meals</button>}
             {!onStart && <button type="button" className="btn btn-quiet" disabled={busy || stored !== 'yes'} onClick={pantryOpen}><Icon name="basket" />Plan from my pantry</button>}
+            {planActive && <span className="plan-active"><Icon name="check" />Active plan</span>}
+            {onActivate && <button type="button" className="btn btn-quiet" disabled={busy || stored !== 'yes'} onClick={async () => { setWorking('activate'); try { await onActivate(); showToast('Active plan updated.') } catch (err) { showToast(err.message || 'Could not change your active plan.', { type: 'error' }) } finally { setWorking('') } }}>{working === 'activate' ? 'Activating…' : 'Make active'}</button>}
             {onDelete && <button type="button" className="btn btn-quiet" onClick={() => setDeleting(true)} disabled={busy}>Delete</button>}
             {onStart && stored === 'yes' && <button type="button" className="btn" onClick={onStart} disabled={busy}>Start my plan<Icon name="next" /></button>}
           </div>

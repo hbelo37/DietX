@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { applyMealSuggestions, logDays, logFor, logSlots, mergeDraftLogs, readDraftLogs, removeLog, samePlan, saveDraftLogs, upcomingMeals, writeLog } from './mealLog.js'
+import { accountMealLog, applyMealSuggestions, logDays, logFor, logSlots, logsForPlanDay, mergeDraftLogs, readDraftLogs, removeLog, samePlan, saveDraftLogs, upcomingMeals, writeLog } from './mealLog.js'
 
 const now = new Date(2026, 11, 29, 10)
 const date = '2026-12-29'
@@ -117,4 +117,39 @@ test('pre-plan device logs are isolated per account and merge without duplicates
   assert.equal(logFor(transferred, date, 'BREAKFAST').name, 'Fruit')
   saveDraftLogs('account-1', [])
   assert.deepEqual(readDraftLogs('account-1'), [])
+})
+
+test('switching active plans retains account logs, and a new edit wins across plans', () => {
+  const old = logged()
+  const source = [{ id: 'old', plan_data: old }]
+  const chosen = make()
+  chosen.days[1].meals[0] = { ...chosen.days[1].meals[0], name: 'New breakfast' }
+  const combined = accountMealLog(chosen, source)
+  assert.equal(combined.days, chosen.days)
+  assert.equal(logFor(combined, date, 'BREAKFAST').name, 'Oats and milk')
+  assert.deepEqual(upcomingMeals(combined, 1, date, now).map(x => x.index), [1, 2])
+  const edited = writeLog(combined, date, combined.days[1].meals[0], 'different', 'Poha', now)
+  const switchedBack = accountMealLog(old, [{ id: 'new', plan_data: edited }])
+  assert.equal(logFor(switchedBack, date, 'BREAKFAST').name, 'Poha')
+  assert.equal(switchedBack.mealLog.length, 1)
+})
+test('deleting a log stays deleted when another plan still has the old record', () => {
+  const old = logged()
+  const selected = accountMealLog(make(), [{ plan_data: old }])
+  const removed = removeLog(selected, date, 'BREAKFAST', now)
+  const switchedBack = accountMealLog(old, [{ plan_data: removed }])
+  assert.equal(logFor(switchedBack, date, 'BREAKFAST'), undefined)
+  assert.deepEqual(upcomingMeals(switchedBack, 1, date, now), [])
+  const relogged = writeLog(switchedBack, date, switchedBack.days[1].meals[0], 'different', 'Fruit', now)
+  assert.equal(logFor(accountMealLog(removed, [{ plan_data: relogged }]), date, 'BREAKFAST').name, 'Fruit')
+})
+test('a meal logged as planned before switching stays logged and is a different meal relative to the new plan', () => {
+  const previous = make()
+  const old = writeLog(previous, date, previous.days[1].meals[0], 'planned', '', now)
+  const newPlan = make()
+  newPlan.days[1].meals[0] = { ...newPlan.days[1].meals[0], name: 'New breakfast' }
+  const active = accountMealLog(newPlan, [{ plan_data: old }])
+  assert.equal(logFor(active, date, 'BREAKFAST').status, 'planned')
+  assert.equal(logsForPlanDay(active, 1, date)[0].status, 'different')
+  assert.deepEqual(upcomingMeals(active, 1, date, now).map(x => x.index), [1, 2])
 })
