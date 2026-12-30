@@ -17,7 +17,7 @@ export async function createPlan(answers, length) {
   return {
     summary, preps: [prep ?? []], replaced: [replaced ?? 0], days, length, startsOn, listFromMeals: true, target: dailyTarget(profile), care,
     // Kept with the plan, so that every later change respects them.
-    dietary: { allergies, dietType, dislikedFoods, conditions },
+    dietary: { allergies, dietType, dislikedFoods, conditions, cuisineRegion: profile.cuisineRegion },
     // Everything else a later week needs. Someone's own macros are in `target`.
     asks,
   }
@@ -43,7 +43,7 @@ export async function requestPantryPlan({ profile, care = [], ingredients, appro
   if (answer.status !== 'ready') return answer
   const days = cleanPlan(answer).days
   const { allergies, conditions, dietType = '', dislikedFoods = [], macros: _macros, ...asks } = profile
-  const plan = { summary: 'Meals planned using your available and approved ingredients. Nutrition values are estimates.', days, length, startsOn, listFromMeals: true, target: dailyTarget(profile), care, dietary: { allergies, conditions, dietType, dislikedFoods }, asks, ...(adultConfirmed === true && { pantryAdultConfirmed: true }) }
+  const plan = { summary: 'Meals planned using your available and approved ingredients. Nutrition values are estimates.', days, length, startsOn, listFromMeals: true, target: dailyTarget(profile), care, dietary: { allergies, conditions, dietType, dislikedFoods, cuisineRegion: profile.cuisineRegion }, asks, ...(adultConfirmed === true && { pantryAdultConfirmed: true }) }
   if (source) {
     const next = withDays(source, from, days)
     const preps = [...(source.preps ?? [])], replaced = [...(source.replaced ?? [])]

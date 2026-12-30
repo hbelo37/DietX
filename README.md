@@ -6,11 +6,16 @@
 |---|---|
 | `GROQ_API_KEY` | Server only (`api/`). Never give it a `VITE_` prefix: those are published in the site's JavaScript. |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Browser and server |
-| `VITE_USDA_API_KEY` | Browser (food search) |
+| `VITE_USDA_API_KEY` | Browser (food search); fallback for journal API |
+| `USDA_API_KEY` | Optional server-only key for journal food search; manual entry works without it |
 
 ## Running locally
 
 AI features need the `api/` functions, which `npm run dev` does not serve. Use `npx vercel dev` instead.
+
+## Location-aware food preferences
+
+Choose **Use my location** on the final setup, coach review, or pantry screen. With the user's permission, DietX identifies an approximate country/territory on the device using a lazy-loaded public-domain map and suggests familiar local dishes, staple foods, and commonly available ingredients. Indian regions have more specific cuisine preferences. Users may also select a food region or cuisine manually, and allergies, dietary restrictions, and approved pantry inventory take precedence. Coordinates never leave the browser; only the chosen food region is stored. No geocoding key is required. See [map source and limitations](src/lib/geo/README.md).
 
 ## Pantry-based plans
 

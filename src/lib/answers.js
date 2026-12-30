@@ -1,3 +1,5 @@
+import { cuisineValue } from './cuisine.js'
+
 // The questions behind a plan, shared by the step-by-step screens and the chat.
 export const same = (names) => names.map(name => [name, name])
 
@@ -26,6 +28,7 @@ export function fullProfile({ way, macros, ...rest }) {
   return {
     ...Object.fromEntries(extras.map(({ key, start }) => [key, start])),
     ...Object.fromEntries(Object.entries(answers).filter(([key, value]) => value && !key.startsWith('pantry'))),
+    cuisineRegion: cuisineValue(answers.cuisineRegion),
     allergies: real(answers.allergies),
     conditions: real(answers.conditions),
     medicines: real(answers.medicines),

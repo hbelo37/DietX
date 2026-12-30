@@ -3,6 +3,7 @@ import { supabase } from '../lib/dietx-supabase'
 import { forgetCare } from '../lib/care'
 import { clearDraft } from '../lib/draft'
 import { forgetTalk } from '../lib/talk'
+import { cuisineValue } from '../lib/cuisine.js'
 import { ACTIVE_PLAN_KEY, activeFirst, activeSelection } from '../lib/activePlan'
 
 const AuthContext = createContext()
@@ -71,6 +72,10 @@ export function AuthProvider({ children }) {
     const row = mapFormToPreferenceRow(u.id, formData)
     const { error } = await supabase.from('user_preferences').upsert(row, { onConflict: 'user_id' })
     if (error) throw error
+    if (formData.cuisineRegion != null) {
+      const { error: cuisineError } = await supabase.auth.updateUser({ data: { dietx_cuisine_region: cuisineValue(formData.cuisineRegion) } })
+      if (cuisineError) console.error("Could not remember cuisine preference:", cuisineError.message)
+    }
   }, [])
 
   // Last time's answers, in the shape the questions use, or null
@@ -81,6 +86,7 @@ export function AuthProvider({ children }) {
     if (error) throw error
     if (!row) return null
     return {
+      cuisineRegion: cuisineValue(u.user_metadata?.dietx_cuisine_region),
       age: row.age, gender: row.gender, height: row.height, weight: row.weight, goals: row.goals ?? [], activity: row.activity,
       cookingTime: row.cookingtime, mealsPerDay: String(row.mealsperday ?? ''), lovedFoods: row.lovedfoods ?? [], dislikedFoods: row.dislikedfoods ?? [],
       dietType: row.diettype, allergies: row.allergies ?? [], conditions: row.conditions ?? [], budget: row.budget, notes: row.notes ?? '',

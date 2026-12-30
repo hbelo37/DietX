@@ -1,4 +1,5 @@
 import { dateOf, whereIsToday, withMeal } from './plan.js'
+import { describeFoods, plannedNutrition, validateFoodItems } from './foodLog.js'
 
 export const mealKey = type => String(type ?? '').trim().toUpperCase()
 export const localDate = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
@@ -71,8 +72,18 @@ export function writeLog(plan, date, meal, status, description, now = new Date()
   if (slot.unplanned) status = 'different'
   const text = String(description ?? '').trim().slice(0, 600)
   if (status !== 'planned' && !text) throw new Error('Describe what you ate.')
-  const entry = { date, type: slot.type, status, name: status === 'planned' ? slot.name : text, ...(slot.name && !slot.unplanned && { plannedName: slot.name }), loggedAt: nextStamp(plan, date, slot.type, now), ...(status === 'planned' && { ingredients: (slot.ingredients ?? []).map(({ name, amount }) => ({ name, amount })) }) }
+  const entry = { date, type: slot.type, status, name: status === 'planned' ? slot.name : text, ...(slot.name && !slot.unplanned && { plannedName: slot.name }), loggedAt: nextStamp(plan, date, slot.type, now), ...(status === 'planned' && { nutrition: plannedNutrition(slot), ingredients: (slot.ingredients ?? []).map(({ name, amount }) => ({ name, amount })) }) }
   return { ...plan, mealLog: [...(Array.isArray(plan.mealLog) ? plan.mealLog : []).filter(x => !(x.date === date && mealKey(x.type) === entry.type)), entry] }
+}
+
+// A custom food entry replaces the representation of this meal in the diary,
+// not the planned meal. The editor includes existing items when adding foods.
+export function writeFoodLog(plan, date, meal, items, now = new Date()) {
+  const foods = validateFoodItems(items)
+  const previous = logFor(plan, date, meal.type)
+  const status = previous?.status === 'planned' || previous?.status === 'modified' ? 'modified' : 'different'
+  const next = writeLog(plan, date, meal, status, describeFoods(foods), now)
+  return { ...next, mealLog: next.mealLog.map(entry => matches(entry, date, meal.type) ? { ...entry, foods } : entry) }
 }
 
 // Retain a small deletion event so an older plan's copy of this log cannot

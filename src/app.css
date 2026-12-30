@@ -1026,3 +1026,42 @@ input[type='checkbox']:checked::after { content: ''; width: 5px; height: 9px; ma
   .saved-plan-row .plan-activate { margin-left: auto; }
   .saved-plan-row .plan-art .art:nth-child(n+3) { display: none; }
 }
+
+/* The food diary reuses the existing sheet, fields, quiet buttons and card styles. */
+.sheet:has(.food-log-editor) { width: min(540px, calc(100% - 32px)); max-height: 90dvh; overflow-y: auto; }
+.food-log-meal { margin-top: 14px; }
+.food-log-editor .muted { margin: 3px 0; }
+.food-log-editor .extra { margin-top: 14px; }
+.food-log-editor .label { margin-bottom: 5px; }
+.food-search-box { margin-bottom: 4px; }
+.food-custom-add { color: var(--accent); overflow-wrap: anywhere; }
+.food-result-list { margin-top: 10px; max-height: 235px; overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; padding: 8px 12px; }
+.food-result-list > .label { padding: 2px 0; }
+.food-result-list button { display: flex; justify-content: space-between; gap: 12px; align-items: center; text-align: left; width: 100%; min-height: 50px; padding: 8px 0; }
+.food-result-list button + button { border-top: 1px solid var(--line); }
+.food-result-list button > span { min-width: 0; overflow-wrap: anywhere; }
+.food-result-list button b, .food-selected-row b { display: block; font-weight: 500; }
+.food-result-list button small, .food-selected-row small { display: block; color: var(--muted); font-size: 13px; }
+.food-result-list button .icon { color: var(--accent); }
+.food-portion-card { padding: 14px; }
+.food-choice-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.food-choice-head h3 { overflow-wrap: anywhere; }
+.food-portion-fields { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 10px; margin: 12px 0; }
+.food-portion-card > .wide { margin-top: 12px; }
+.food-selected-row { padding-block: 8px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+.food-selected-row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.food-remove { padding-inline: 7px; }
+.food-nutrition { border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 12px; margin-top: 12px; }
+.food-nutrition p { font-size: 14px; margin: 4px 0; overflow-wrap: anywhere; }
+.food-nutrition small { font-size: 12px; }
+.food-nutrition.is-compact { padding: 8px 0; border: 0; background: transparent; margin: 0; }
+.food-log-actions { position: sticky; bottom: 0; padding-top: 10px; background: var(--float); }
+@media (max-width: 640px) {
+  .sheet:has(.food-log-editor) { width: 100%; max-height: 92dvh; }
+  .food-result-list { max-height: 180px; }
+  .food-portion-card { padding: 12px; }
+}
+
+.cuisine-preference .text-btn { margin-top: 8px; }
+.cuisine-preference .muted { font-size: .88rem; margin: 5px 0 0; }
+.cuisine-preference select { width: 100%; max-width: 100%; }

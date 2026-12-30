@@ -4,6 +4,7 @@ import { fullProfile, goals } from '../lib/answers'
 import { careFor, withCare } from '../lib/care'
 import { nextQuestion, problemWith, readReply, summaryOf } from '../lib/interview'
 import { dailyTarget } from '../lib/target'
+import CuisinePreference from './CuisinePreference'
 import { Composer, Thread } from './Chat'
 
 const THANKS = ['Got it.', 'Good to know.', 'Thanks.', 'Perfect.']
@@ -90,6 +91,7 @@ export default function PlanChat({ answers, update, confirmed = [], signedIn, re
               {target?.calories && <p className="muted">{target.protein}g protein, {target.carbs}g carbs, {target.fat}g fat</p>}
               {target?.why && <p className="muted">{target.why}</p>}
               <ul className="rows">{summaryOf(answers).map(([name, value]) => <li key={name}><span className="muted">{name}</span><span>{value}</span></li>)}</ul>
+              <CuisinePreference value={answers.cuisineRegion} onChange={cuisineRegion => update({ cuisineRegion })} />
               <div className="brief-actions">
                 <button type="button" className="btn" onClick={onMake}>{signedIn ? 'Make my plan' : 'Get my plan'}</button>
                 <button type="button" className="btn btn-quiet" onClick={onPantry}>Use my pantry</button>

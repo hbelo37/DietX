@@ -1,3 +1,4 @@
+import { cuisineLabel } from '../src/lib/cuisine.js'
 import { dailyTarget } from '../src/lib/target.js'
 import { fillFrom } from '../src/lib/changes.js'
 import { energy, scaleMeal } from '../src/lib/portions.js'
@@ -17,7 +18,7 @@ const goalLabels = {
 export const SYSTEM_PROMPT = `You are an expert nutritionist and chef. Plan the days of meals you are asked for.
 
 MEALS
-- Never repeat a dish. Vary the cuisine, cooking style and main protein from day to day, using foods they love in different ways.
+- Never repeat a dish. Prefer the chosen cuisine or food region: familiar dishes, staple foods and ingredients typically available there. Vary dishes, cooking style and proteins; include other compatible foods when useful. Do not infer nationality or claim current store availability.
 - Name real dishes that can be cooked within the time given.
 - NEVER use their allergens or disliked foods, or anything made from them, and always follow their diet type.
 - Respect health conditions, for example low sugar and slow carbs for diabetes, low salt for high blood pressure.
@@ -63,6 +64,7 @@ export function describeProfile(p) {
 Age: ${text(p.age)}, Gender: ${text(p.gender)}, Height: ${text(p.height)}cm, Weight: ${text(p.weight)}kg
 Goals: ${list(goals.map((g) => goalLabels[g] || g)) || 'General health'}, Activity: ${text(p.activity)}
 ${describeTarget(p)}
+Preferred cuisine: ${cuisineLabel(p.cuisineRegion)}
 Max cooking time: ${text(p.cookingTime)} mins
 Foods they love: ${list(p.lovedFoods) || 'none'}
 Foods they dislike: ${list(p.dislikedFoods) || 'none'}

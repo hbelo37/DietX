@@ -26,7 +26,7 @@ export function savedPantryProfile(source, saved, answers = {}) {
     ? { protein: target.protein, carbs: target.carbs, fat: target.fat }
     : validMacros(saved?.macros) ? saved.macros : undefined
   const raw = fullProfile({
-    ...detail, dietType, allergies: union(...lists, selectedAllergies),
+    ...detail, cuisineRegion: answers.cuisineRegion ?? detail.cuisineRegion, dietType, allergies: union(...lists, selectedAllergies),
     conditions: union(saved?.conditions, asks.conditions, dietary.conditions),
     dislikedFoods: union(saved?.dislikedFoods, asks.dislikedFoods, dietary.dislikedFoods),
     way: macros ? 'macros' : 'body', macros,
