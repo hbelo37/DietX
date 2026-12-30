@@ -3,6 +3,7 @@ import { supabase } from '../lib/dietx-supabase'
 import { forgetCare } from '../lib/care'
 import { clearDraft } from '../lib/draft'
 import { forgetTalk } from '../lib/talk'
+import { ACTIVE_PLAN_KEY, activeFirst, activeSelection } from '../lib/activePlan'
 
 const AuthContext = createContext()
 
@@ -122,7 +123,18 @@ export function AuthProvider({ children }) {
       .order('created_at', { ascending: false })
 
     if (error) throw error
-    return data ?? []
+    return activeFirst(data ?? [], u.user_metadata?.[ACTIVE_PLAN_KEY])
+  }, [])
+
+  const makeActivePlan = useCallback(async id => {
+    const u = (await supabase.auth.getUser()).data.user
+    if (!u) throw new Error('Sign in to choose your active plan.')
+    const { data: rows, error: loadError } = await supabase.from('saved_meal_plans')
+      .select('id, created_at').eq('user_id', u.id).order('created_at', { ascending: false })
+    if (loadError) throw new Error(loadError.message || 'Could not load your plans.')
+    const selection = activeSelection(rows ?? [], id)
+    const { error } = await supabase.auth.updateUser({ data: { [ACTIVE_PLAN_KEY]: selection } })
+    if (error) throw new Error(error.message || 'Could not make this plan active.')
   }, [])
 
   const signInWithGoogle = useCallback(() => {
@@ -153,8 +165,9 @@ export function AuthProvider({ children }) {
       storeMealPlan,
       deleteMealPlan,
       getSavedMealPlans,
+      makeActivePlan,
     }),
-    [user, loading, authError, signInWithGoogle, savePreferences, getPreferences, storeMealPlan, deleteMealPlan, getSavedMealPlans]
+    [user, loading, authError, signInWithGoogle, savePreferences, getPreferences, storeMealPlan, deleteMealPlan, getSavedMealPlans, makeActivePlan]
   )
 
   return (

@@ -1010,3 +1010,19 @@ input[type='checkbox']:checked::after { content: ''; width: 5px; height: 9px; ma
 @media (max-width: 640px) {
   .log-page .log-add { width: 100%; }
 }
+
+/* Saved-plan navigation and actions are separate, keyboard-accessible controls. */
+.saved-plan-row { gap: 12px; }
+.plan-row-open { flex: 1; display: flex; align-items: center; gap: 16px; min-width: 0; padding: 0; text-align: left; }
+.plan-row-open > .icon { width: 16px; height: 16px; color: var(--muted); }
+.plan-active, .plan-text .plan-active { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-size: 14px; font-weight: 500; }
+.plan-active .icon { width: 16px; height: 16px; }
+.plan-text > span:not(.plan-active) { display: block; }
+.plan-text .plan-date { font-size: 13px; }
+.plan-activate { flex: none; }
+@media (max-width: 640px) {
+  .saved-plan-row { flex-wrap: wrap; gap: 8px; }
+  .saved-plan-row .plan-row-open { flex: 1 1 100%; min-height: 44px; }
+  .saved-plan-row .plan-activate { margin-left: auto; }
+  .saved-plan-row .plan-art .art:nth-child(n+3) { display: none; }
+}

@@ -5,6 +5,13 @@ export const localDate = date => [date.getFullYear(), String(date.getMonth() + 1
 export const logEntries = (plan, date) => (Array.isArray(plan.mealLog) ? plan.mealLog : []).filter(entry => entry.date === date)
 export const logFor = (plan, date, type) => logEntries(plan, date).find(entry => mealKey(entry.type) === mealKey(type))
 
+const eventKey = entry => entry.date + ':' + mealKey(entry.type)
+const eventTime = entry => Date.parse(entry?.loggedAt) || 0
+const removals = plan => Array.isArray(plan.mealLogRemoved) ? plan.mealLogRemoved : []
+const matches = (entry, date, type) => entry.date === date && mealKey(entry.type) === mealKey(type)
+const nextStamp = (plan, date, type, now) => new Date(Math.max(now.getTime(), ...[...logEntries(plan, date), ...removals(plan)].filter(entry => matches(entry, date, type)).map(entry => eventTime(entry) + 1))).toISOString()
+
+
 const SLOT_ORDER = ['BREAKFAST', 'MORNING SNACK', 'LUNCH', 'SNACK', 'EVENING SNACK', 'DINNER']
 const STANDARD_SLOTS = ['BREAKFAST', 'LUNCH', 'SNACK', 'DINNER']
 const rank = type => SLOT_ORDER.indexOf(mealKey(type))
@@ -64,11 +71,54 @@ export function writeLog(plan, date, meal, status, description, now = new Date()
   if (slot.unplanned) status = 'different'
   const text = String(description ?? '').trim().slice(0, 600)
   if (status !== 'planned' && !text) throw new Error('Describe what you ate.')
-  const entry = { date, type: slot.type, status, name: status === 'planned' ? slot.name : text, ...(slot.name && !slot.unplanned && { plannedName: slot.name }), loggedAt: now.toISOString(), ...(status === 'planned' && { ingredients: (slot.ingredients ?? []).map(({ name, amount }) => ({ name, amount })) }) }
+  const entry = { date, type: slot.type, status, name: status === 'planned' ? slot.name : text, ...(slot.name && !slot.unplanned && { plannedName: slot.name }), loggedAt: nextStamp(plan, date, slot.type, now), ...(status === 'planned' && { ingredients: (slot.ingredients ?? []).map(({ name, amount }) => ({ name, amount })) }) }
   return { ...plan, mealLog: [...(Array.isArray(plan.mealLog) ? plan.mealLog : []).filter(x => !(x.date === date && mealKey(x.type) === entry.type)), entry] }
 }
 
-export const removeLog = (plan, date, type) => ({ ...plan, mealLog: (Array.isArray(plan.mealLog) ? plan.mealLog : []).filter(x => !(x.date === date && mealKey(x.type) === mealKey(type))) })
+// Retain a small deletion event so an older plan's copy of this log cannot
+// resurrect when the user switches plans.
+export function removeLog(plan, date, type, now = new Date()) {
+  if (!logFor(plan, date, type)) return plan
+  return { ...plan,
+    mealLog: plan.mealLog.filter(x => !matches(x, date, type)),
+    mealLogRemoved: [...removals(plan).filter(x => !matches(x, date, type)), { date, type: mealKey(type), loggedAt: nextStamp(plan, date, type, now) }],
+  }
+}
+
+// The meal diary belongs to the account, not just the plan being viewed.
+// Older logs remain visible; edits/deletions take precedence across plans.
+// Only the chosen plan is written during a normal log save.
+export function accountMealLog(plan, savedPlans = [], drafts = []) {
+  const entries = new Map(), deleted = new Map()
+  const collect = (map, values) => {
+    for (const entry of values) {
+      if (!entry?.date || !mealKey(entry.type)) continue
+      const key = eventKey(entry), previous = map.get(key)
+      if (!previous || eventTime(entry) >= eventTime(previous)) map.set(key, entry)
+    }
+  }
+  collect(entries, drafts)
+  for (const source of [...savedPlans.map(p => p.plan_data ?? {}), plan]) {
+    collect(entries, Array.isArray(source.mealLog) ? source.mealLog : [])
+    collect(deleted, removals(source))
+  }
+  const sort = map => [...map].sort(([a], [b]) => a.localeCompare(b)).map(([, entry]) => entry)
+  for (const [key, entry] of entries) {
+    if (deleted.has(key) && eventTime(deleted.get(key)) >= eventTime(entry)) entries.delete(key)
+  }
+  return { ...plan, mealLog: sort(entries), mealLogRemoved: sort(deleted) }
+}
+
+// A meal logged as planned on a different plan is still actual food eaten,
+// but is a deviation if the newly active plan has a different dish.
+export function logsForPlanDay(plan, index, date) {
+  const meals = plan.days[index]?.meals ?? []
+  return logEntries(plan, date).map(entry => {
+    const planned = meals.find(meal => mealKey(meal.type) === mealKey(entry.type))
+    return entry.status === 'planned' && (!planned || planned.name !== entry.name) ? { ...entry, status: 'different' } : entry
+  })
+}
+
 
 // Before a plan exists, keep logs on the user's device. Once a plan exists,
 // merge them into that account's saved plan on the next successful log save.
@@ -100,7 +150,7 @@ const END_HOUR = { BREAKFAST: 11, 'MORNING SNACK': 12, LUNCH: 15, SNACK: 18, 'EV
 export function upcomingMeals(plan, index, date, now = new Date()) {
   const day = plan.days[index]
   if (!Number.isInteger(index) || !day || date !== localDate(now) || day.pantry || !logDays(plan, now).some(x => x.index === index && x.date === date)) return []
-  const entries = logEntries(plan, date)
+  const entries = logsForPlanDay(plan, index, date)
   if (!entries.some(x => x.status !== 'planned')) return []
   const logged = new Set(entries.map(x => mealKey(x.type)))
   const last = Math.max(-1, ...day.meals.flatMap((m, i) => logged.has(mealKey(m.type)) ? [i] : []))

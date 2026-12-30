@@ -13,7 +13,7 @@ const steps = [
   ['Shop and cook', 'One grocery list for the week, and a recipe whenever you want one.'],
 ]
 
-// Home: today, the week and its groceries, all from the newest plan
+// Home: today, the week and its groceries, all from the active plan
 export default function DietXDashboard() {
   const { storeMealPlan } = useAuth()
   const { plans, setPlans, error } = usePlans()
@@ -25,6 +25,7 @@ export default function DietXDashboard() {
   if (latest) {
     return (
       <MealPlan
+        key={latest.id}
         view={view}
         isFirst={others.length === 0}
         title="Your week"
@@ -37,7 +38,7 @@ export default function DietXDashboard() {
       >
         {view === 'today' && others.length > 0 && (
           <section className="more">
-            <h2>Earlier plans</h2>
+            <h2>Other plans</h2>
             {others.slice(0, 2).map(plan => <SavedPlanCard key={plan.id} plan={plan} onOpen={() => navigate('/saved-plans', { state: { planId: plan.id } })} />)}
           </section>
         )}

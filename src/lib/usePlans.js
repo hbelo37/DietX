@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../context/DietXAuthContext'
 
-// The user's saved plans, newest first. `plans` is null until they load.
+// The user's saved plans, active first, then newest first. `plans` is null until they load.
 export function usePlans() {
   const { getSavedMealPlans } = useAuth()
   const [plans, setPlans] = useState(null)
