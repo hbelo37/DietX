@@ -22,7 +22,7 @@ export function Totals({ totals, goal, label }) {
 }
 
 // One day, ready to cook from. `index` and `first` count from the start of the plan.
-export default function DayView({ days, first = 0, index, today = -1, next = -1, dates, goal, hits = [], disabled, onPick, onOpen, onSwap, showPantryNotice = false, children }) {
+export default function DayView({ days, first = 0, index, today = -1, next = -1, dates, goal, hits = [], disabled, onPick, onOpen, onSwap, showPantryNotice = false, ideasOnly = false, children }) {
   const day = days[index - first]
   if (!day) return null
   return (
@@ -30,11 +30,11 @@ export default function DayView({ days, first = 0, index, today = -1, next = -1,
       <div className="strip" role="group" aria-label="Days">
         {days.map((other, i) => (
           <button type="button" key={i} aria-pressed={first + i === index} aria-label={other.day} className={first + i === today ? 'is-today' : ''} onClick={() => onPick(first + i)}>
-            <span>{String(other.day).slice(0, 3)}</span><b>{dates?.[i]?.getDate() ?? kcal(dayTotals(other).calories)}</b>
+            <span>{String(other.day).slice(0, 3)}</span><b>{ideasOnly ? `${other.meals.length} ${other.meals.length === 1 ? 'idea' : 'ideas'}` : dates?.[i]?.getDate() ?? kcal(dayTotals(other).calories)}</b>
           </button>
         ))}
       </div>
-      <div className="today">
+      <div className={ideasOnly ? undefined : "today"}>
         <section className="meals" aria-label={`${day.day}’s meals`}>
           {day.meals.map((meal, m) => (
             <article key={m} className={`meal ${next === m ? 'is-next' : ''} ${meal.out ? 'is-out' : ''} ${hits.includes(`${index}-${m}`) ? 'is-hit' : ''}`}>
@@ -52,12 +52,12 @@ export default function DayView({ days, first = 0, index, today = -1, next = -1,
             </article>
           ))}
         </section>
-        <aside>
+        {!ideasOnly && <aside>
           <section className="side"><h2>{index === today ? 'Today adds up to' : `${day.day} adds up to`}</h2><Totals totals={dayTotals(day)} goal={goal} />
             {showPantryNotice && day.pantry && <div style={{ marginTop: 12 }}>{pantryWarnings([day]).length ? <Notice type="warning">{pantryNotice([day])}</Notice> : <p className="muted">Pantry-based meals.</p>}</div>}
           </section>
           {children}
-        </aside>
+        </aside>}
       </div>
     </>
   )

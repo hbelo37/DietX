@@ -11,7 +11,7 @@ const lower = (value) => String(value ?? '').toLowerCase()
 
 // A week on one page: days across, meals down. On a phone each day is a list.
 // `first` is where these days start in the whole plan; meals are named by plan day and meal number.
-export default function Board({ days, first = 0, dates, goal, today = -1, hits = [], disabled, onOpen, onSwap, onTrade, canSwap }) {
+export default function Board({ days, first = 0, dates, goal, today = -1, hits = [], disabled, onOpen, onSwap, onTrade, canSwap, ideasOnly = false }) {
   const [over, setOver] = useState('')
   const [earlier, setEarlier] = useState(false)
   const [picked, setPicked] = useState('')
@@ -38,7 +38,7 @@ export default function Board({ days, first = 0, dates, goal, today = -1, hits =
 
   return (
     <>
-    {groups.length > 0 && (
+    {!ideasOnly && groups.length > 0 && (
       <div className="finds" role="group" aria-label="Highlight meals">
         {groups.map(({ label, at }) => <button type="button" key={label} className="find" aria-pressed={picked === label} onClick={() => setPicked(picked === label ? '' : label)}><b>{at.length}</b> {label}</button>)}
       </div>
@@ -58,8 +58,8 @@ export default function Board({ days, first = 0, dates, goal, today = -1, hits =
               <header>
                 <h3>{day.day} {(index === today || dates?.[i]) && <small className={dates?.[i] ? 'unseen' : undefined}>{index === today ? 'Today' : dates[i]}</small>}</h3>
                 {dates?.[i] && <i className="date" aria-hidden="true">{Number.parseInt(dates[i], 10)}</i>}
-                <p><b>{kcal(totals.calories)}</b> kcal</p>
-                <p>{totals.protein}{goal?.protein ? <span> of {goal.protein}</span> : ''}g protein</p>
+                {ideasOnly ? <p>{day.meals.length} {day.meals.length === 1 ? 'meal idea' : 'meal ideas'}</p> : <><p><b>{kcal(totals.calories)}</b> kcal</p>
+                <p>{totals.protein}{goal?.protein ? <span> of {goal.protein}</span> : ''}g protein</p></>}
               </header>
               {day.meals.map((meal, m) => {
                 const id = `${index}-${m}`

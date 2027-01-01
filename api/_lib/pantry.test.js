@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { assertPantryProfile, auditInventory, filterSuggestions, prepareInventory, validatePantryPlan } from './pantry.js'
+import { assertPantryProfile, auditInventory, filterSuggestions, prepareInventory, validatePantryIdeas, validatePantryPlan } from './pantry.js'
 import { mergePantry, normalizePantry, pantryAmount } from '../../src/lib/pantry.js'
 import { groceriesOf, withDays } from '../../src/lib/plan.js'
 import { fullProfile } from '../../src/lib/answers.js'
@@ -109,9 +109,10 @@ test('authenticated endpoint asks before using additions and rechecks an approve
   assert.match(sent.messages[1].content, /Apple/)
   assert.deepEqual(accept.data.days[0].pantry.shopping, [{ name: 'Apple', amount: '1 pcs' }])
   const declined = await post({ allowGaps: true })
-  assert.equal(declined.data.status, 'unavailable')
-  assert.equal(declined.data.blocked, true)
-  assert.deepEqual(declined.data.suggestions, [])
+  assert.equal(declined.data.status, 'partial')
+  assert.equal(declined.data.days, undefined)
+  assert.equal(declined.data.ideas[0].meals.length, 2)
+  assert.ok(declined.data.ideas[0].meals.every(m => m.ingredients.every(i => i.name !== 'Apple')))
 })
 
 test('grouped alternatives become specific options without duplicating a shared quantity', () => {
@@ -201,9 +202,10 @@ test('real stock limits remain enforced after a user declines additions', async 
   assert.equal(ask.data.status, 'needs_ingredients')
   assert.equal(ask.data.suggestions.find(i => i.name === 'Rice').amount, '2000g')
   const result = await post({ allowGaps: true, ingredients })
-  assert.equal(result.data.status, 'unavailable')
-  assert.equal(result.data.blocked, true)
-  assert.deepEqual(result.data.suggestions, [])
+  assert.equal(result.data.status, 'partial')
+  assert.equal(result.data.days, undefined)
+  assert.equal(result.data.ideas.flatMap(d => d.meals).length, 1)
+  assert.equal(result.data.ideas[0].meals[0].ingredients.find(i => i.name === 'Rice').amount, '100g')
 })
 
 test('declining additions never bypasses balance validation, and an inadequate plan gives actionable feedback', async t => {
@@ -214,7 +216,7 @@ test('declining additions never bypasses balance validation, and an inadequate p
   assert.equal(result.data.status, 'unavailable')
   assert.equal(result.data.blocked, true)
   assert.deepEqual(result.data.suggestions, [])
-  assert.match(result.data.gaps[0], /balanced/)
+  assert.match(result.data.gaps[0], /suitable meal idea/)
   assert.equal(sent.length, 2)
 })
 
@@ -253,7 +255,7 @@ test('declining all additions can return adequate meals with a goal caution', as
   assert.equal(result.data.days[0].pantry.shopping.length, 0)
 })
 
-test('if no adequate plan is possible after approval, return a terminal result with no further suggestions', async t => {
+test('if not even one meal idea is returned after approval, allow retry without further suggestions', async t => {
   const proposed = { days: [], gaps: ['balance'], suggestions: [{ name: 'Carrots' }, { name: 'Avocado' }] }
   const { post, sent } = mockPantry(t, [proposed])
   const initial = await post({ days: ['Monday'] })
@@ -264,4 +266,57 @@ test('if no adequate plan is possible after approval, return a terminal result w
   assert.deepEqual(result.data.suggestions, [])
   assert.equal(result.data.days, undefined)
   assert.equal(sent.length, 3)
+})
+
+
+test('a reasonable subset of meals is offered separately when a whole day fails balance checks', async t => {
+  const insufficient = { days: [{ day: 'Monday', meals: day().meals.map(m => ({ ...m, calories: 450, protein: 25, carbs: 65, fat: 10 })) }], gaps: ['balance'], suggestions: [] }
+  const { post, sent } = mockPantry(t, [insufficient])
+  const result = await post({ days: ['Monday'], allowGaps: true })
+  assert.equal(result.data.status, 'partial')
+  assert.equal(result.data.days, undefined)
+  assert.equal(result.data.plan, undefined)
+  assert.equal(result.data.ideas[0].meals.length, 2)
+  assert.match(result.data.caution[0], /not a complete diet/)
+  assert.equal(sent.length, 2)
+})
+
+test('an empty final response gets a targeted retry for meal ideas, without another approval question', async t => {
+  const empty = { days: [], gaps: ['balance'], suggestions: [{ name: 'Apple' }] }
+  const ideas = { result: 'ideas', days: [{ day: 'Monday', meals: [meal('LUNCH')] }], gaps: ['balance'], suggestions: [] }
+  const { post, sent } = mockPantry(t, [empty, ideas])
+  const result = await post({ days: ['Monday'], allowGaps: true })
+  assert.equal(result.data.status, 'partial')
+  assert.equal(result.data.ideas[0].meals[0].type, 'LUNCH')
+  assert.equal(result.data.suggestions, undefined)
+  assert.match(sent[1].messages[1].content, /focus on generating individual suitable meal ideas/)
+})
+
+test('partial ideas enforce restrictions, valid meal types, real food, and cumulative stock', async t => {
+  const ingredients = [...estimatedStock.map(x => x.name === 'Rice' ? { ...x, amount: '100g' } : x), { name: 'Paneer' }, { name: 'Honey' }]
+  const allergyProfile = { ...profile, allergies: ['Dairy'] }
+  const invalid = { ...meal('BREAKFAST'), ingredients: [{ name: 'Paneer', amount: '100g' }] }
+  const unapproved = { ...meal('BREAKFAST'), ingredients: [{ name: 'Apple', amount: '100g' }] }
+  const condiment = { ...meal('BREAKFAST'), ingredients: [{ name: 'Honey', amount: '100g' }] }
+  const tiny = { ...meal('BREAKFAST'), calories: 60, protein: 0, carbs: 15, fat: 0 }
+  const candidate = { result: 'ideas', days: [
+    { day: 'Monday', meals: [invalid, unapproved, condiment, tiny, meal('LUNCH'), meal('DINNER')] },
+    { day: 'Tuesday', meals: [meal('LUNCH')] },
+  ], gaps: [], suggestions: [] }
+  const { post } = mockPantry(t, [candidate])
+  const result = await post({ profile: allergyProfile, ingredients, allowGaps: true })
+  assert.equal(result.data.status, 'partial')
+  assert.equal(result.data.ideas.length, 1)
+  assert.equal(result.data.ideas[0].meals.length, 1)
+  assert.equal(result.data.ideas[0].meals[0].type, 'LUNCH')
+  assert.ok(result.data.ideas[0].pantry.warnings.some(w => w.includes('Excluded')))
+})
+
+test('meal ideas cannot bypass complete-plan validation, even with a two-meal preference', () => {
+  const { original, inventory } = prepareInventory(base, [], profile)
+  const two = { ...profile, mealsPerDay: '2' }
+  const candidate = { days: [{ day: 'Monday', meals: [meal('LUNCH'), meal('DINNER')] }] }
+  const ideas = validatePantryIdeas(candidate, ['Monday'], two, inventory, original, target)
+  assert.equal(ideas[0].meals.length, 1)
+  assert.throws(() => validatePantryPlan({ days: ideas }, ['Monday'], two, inventory, original, target), /every meal/)
 })

@@ -141,18 +141,23 @@ export function pantryGapMessages(gaps, hasStockLimits = true) {
 export class PantryBalanceError extends Error {}
 
 // The model must give the exact approved ingredient names and compatible units. Reject, rather than scale up, any invalid plan.
-export function validatePantryPlan(answer, names, profile, inventory, original, target) {
+const mealTypes = profile => ({ 2: ['LUNCH', 'DINNER'], 3: ['BREAKFAST', 'LUNCH', 'DINNER'], 4: ['BREAKFAST', 'LUNCH', 'SNACK', 'DINNER'], 5: ['BREAKFAST', 'MORNING SNACK', 'LUNCH', 'EVENING SNACK', 'DINNER'] }[profile.mealsPerDay] ?? ['BREAKFAST', 'LUNCH', 'DINNER'])
+const condiment = /^(?:water|(?:.* )?oil|butter|ghee|salt|sugar|honey|(?:.* )?syrup|pepper|spices?|seasonings?|(?:.* )?vinegar|(?:.* )?sauce)$/i
+
+export function validatePantryPlan(answer, names, profile, inventory, original, target, { ideasOnly = false } = {}) {
   if (!Array.isArray(answer.days) || answer.days.length !== names.length) throw new Error('The pantry plan was incomplete.')
   const allowed = new Map(inventory.map(i => [pantryKey(i.name), i]))
   const base = new Map(original.map(i => [pantryKey(i.name), i]))
   const used = new Map(), usedOriginal = new Map()
-  const types = { 2: ['LUNCH', 'DINNER'], 3: ['BREAKFAST', 'LUNCH', 'DINNER'], 4: ['BREAKFAST', 'LUNCH', 'SNACK', 'DINNER'], 5: ['BREAKFAST', 'MORNING SNACK', 'LUNCH', 'EVENING SNACK', 'DINNER'] }[profile.mealsPerDay] ?? ['BREAKFAST', 'LUNCH', 'DINNER']
+  const types = mealTypes(profile)
   const days = answer.days.map((day, index) => {
     if (day?.day && day.day !== names[index]) throw new Error('The pantry plan had days in the wrong order.')
-    if (!Array.isArray(day?.meals) || day.meals.length !== types.length) throw new Error('The pantry plan did not include every meal.')
-    const shopping = []
+    if (!Array.isArray(day?.meals) || (ideasOnly ? !day.meals.length || day.meals.length >= types.length : day.meals.length !== types.length)) throw new Error('The pantry plan did not include every meal.')
+    const shopping = [], seenTypes = new Set()
     const meals = day.meals.map((meal, m) => {
-      if (String(meal?.type).toUpperCase() !== types[m] || !meal.name || !Array.isArray(meal.ingredients) || meal.ingredients.length < 1 || meal.ingredients.length > 20 || restricted(meal.name, profile)) throw new Error('A pantry meal was incomplete or contained a restricted food.')
+      const type = String(meal?.type).toUpperCase()
+      if ((ideasOnly ? !types.includes(type) || seenTypes.has(type) : type !== types[m]) || !meal.name || !Array.isArray(meal.ingredients) || meal.ingredients.length < 1 || meal.ingredients.length > 20 || restricted(meal.name, profile)) throw new Error('A pantry meal was incomplete or contained a restricted food.')
+      seenTypes.add(type)
       if (['calories', 'protein', 'carbs', 'fat', 'fiber'].some(k => typeof meal[k] !== 'number' || !Number.isFinite(meal[k]) || meal[k] < 0) || meal.calories <= 0 || Math.abs(meal.calories - (meal.protein * 4 + meal.carbs * 4 + meal.fat * 9)) > Math.max(20, meal.calories * 0.1)) throw new Error('The meal nutrition estimates were inconsistent.')
       const ingredients = meal.ingredients.map(ing => {
         const key = pantryKey(ing.name)
@@ -178,18 +183,45 @@ export function validatePantryPlan(answer, names, profile, inventory, original, 
         }
         return { name: item.name, amount: amountLabel(amount) }
       })
+      // Ideas must be actual food, not just condiments or a token portion posing as a meal.
+      if (ideasOnly && (!ingredients.some(ing => !condiment.test(pantryKey(ing.name))) || meal.calories < (type.includes('SNACK') ? 80 : 150) || meal.calories > 1500)) throw new Error('The meal idea is not a reasonable standalone serving.')
       // Do not carry model-generated substitutes, recipes or free-form instructions into a constrained plan.
-      return { name: String(meal.name).slice(0, 120), type: types[m], ingredients, calories: meal.calories, protein: meal.protein, carbs: meal.carbs, fat: meal.fat, fiber: meal.fiber, prepTime: Math.max(0, Math.min(240, Number(meal.prepTime) || 0)) }
+      return { name: String(meal.name).slice(0, 120), type, ingredients, calories: meal.calories, protein: meal.protein, carbs: meal.carbs, fat: meal.fat, fiber: meal.fiber, prepTime: Math.max(0, Math.min(240, Number(meal.prepTime) || 0)) }
     })
     const totals = dayTotals({ meals })
     const warnings = []
     // Conservative guardrail: significantly under-fueling or extreme macro imbalance cannot be accepted with a warning.
-    if (new Set(meals.flatMap(meal => meal.ingredients).filter(ing => pantryKey(ing.name) !== 'water').map(ing => pantryKey(ing.name))).size < 3 || totals.calories < Math.max(1500, (target?.calories ?? 0) * 0.9) || totals.calories > (target?.calories ? target.calories * 1.2 : 3500) || totals.protein * 4 > totals.calories * 0.4 || totals.protein * 4 < totals.calories * 0.1 || totals.fat * 9 < totals.calories * 0.2 || totals.fat * 9 > totals.calories * (profile.dietType === 'keto' ? 0.8 : 0.45)) throw new PantryBalanceError('The available ingredients could not produce a sufficiently balanced day of meals. Add more suitable ingredients; we cannot make this plan as-is.')
-    if (target?.calories) {
+    if (!ideasOnly && (new Set(meals.flatMap(meal => meal.ingredients).filter(ing => pantryKey(ing.name) !== 'water').map(ing => pantryKey(ing.name))).size < 3 || totals.calories < Math.max(1500, (target?.calories ?? 0) * 0.9) || totals.calories > (target?.calories ? target.calories * 1.2 : 3500) || totals.protein * 4 > totals.calories * 0.4 || totals.protein * 4 < totals.calories * 0.1 || totals.fat * 9 < totals.calories * 0.2 || totals.fat * 9 > totals.calories * (profile.dietType === 'keto' ? 0.8 : 0.45))) throw new PantryBalanceError('The available ingredients could not produce a sufficiently balanced day of meals. Add more suitable ingredients; we cannot make this plan as-is.')
+    if (!ideasOnly && target?.calories) {
       for (const key of ['calories', 'protein', 'carbs', 'fat']) if (target[key] > 0 && Math.abs(totals[key] - target[key]) / target[key] > 0.1) warnings.push(`${names[index]}: estimated ${key} differs from your target.`)
-    } else warnings.push(`${names[index]}: no personalized nutrition target is available.`)
+    } else if (!ideasOnly) warnings.push(`${names[index]}: no personalized nutrition target is available.`)
     if (inventory.some(i => !i.amount)) warnings.push('Quantities were not given for some ingredients; check that you have enough.')
     return { day: names[index], meals, pantry: { warnings, shopping } }
   })
   return { days, gaps: days.flatMap(d => d.pantry.warnings).filter(x => /differs/.test(x)) }
+}
+
+// Salvage individual meal ideas, never a low-intake daily diet. Validate the entire
+// selected subset each time so an invalid idea cannot consume stock or poison a good one.
+// Ideas are bounded to fewer than a day's meals, and are not returned as plan days.
+export function validatePantryIdeas(answer, names, profile, inventory, original, target) {
+  const days = []
+  const limit = Math.min(2, mealTypes(profile).length - 1)
+  let checked = []
+  for (const name of names) {
+    const index = names.indexOf(name)
+    const raw = answer.days.find(day => day?.day === name) ?? (answer.days.length === names.length && !answer.days[index]?.day ? answer.days[index] : null)
+    if (!Array.isArray(raw?.meals)) continue
+    const selected = { day: name, meals: [] }
+    for (const idea of raw.meals.slice(0, 10)) {
+      if (selected.meals.length >= limit) break
+      const candidate = [...days, { ...selected, meals: [...selected.meals, idea] }]
+      try {
+        checked = validatePantryPlan({ days: candidate }, candidate.map(day => day.day), profile, inventory, original, target, { ideasOnly: true }).days
+        selected.meals.push(idea)
+      } catch { /* skip only the invalid idea, preserving usable ones */ }
+    }
+    if (selected.meals.length) days.push(selected)
+  }
+  return checked
 }

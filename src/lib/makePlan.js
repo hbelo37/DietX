@@ -35,11 +35,12 @@ export async function writeWeek(plan, week) {
   return { ...withDays(plan, week * 7, answer.days), preps: put(plan.preps)(answer.prep ?? []), replaced: put(plan.replaced)(answer.replaced ?? 0) }
 }
 
-// A pantry request does not scale portions or alter an active plan. It returns one question, a reviewable draft, or a terminal unavailability result.
+// A pantry request does not scale portions or alter an active plan. It returns one question, a reviewable diet draft, standalone meal ideas, or an unavailability result.
 export async function requestPantryPlan({ profile, care = [], ingredients, approved, allowGaps, length, source, from = 0, adultConfirmed }) {
   const startsOn = source?.startsOn ?? firstDay()
   const names = pantryDayNames(source, startsOn, from, length)
   const answer = await postJson('/api/pantry-plan', { profile, days: names, ingredients, approved, allowGaps, adultConfirmed })
+  if (answer.status === 'partial') return { ...answer, reviewDays: cleanPlan({ days: answer.ideas }).days }
   if (answer.status !== 'ready') return answer
   const days = cleanPlan(answer).days
   const { allergies, conditions, dietType = '', dislikedFoods = [], macros: _macros, ...asks } = profile
